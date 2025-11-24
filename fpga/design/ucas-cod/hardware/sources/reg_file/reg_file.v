@@ -25,5 +25,4 @@ module reg_file(
 
 	assign rdata1 = (raddr1 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr1];
 	assign rdata2 = (raddr2 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr2];
-
 endmodule
