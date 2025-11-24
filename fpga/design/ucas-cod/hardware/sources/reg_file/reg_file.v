@@ -22,8 +22,8 @@ module reg_file(
 			registers[waddr] <= wdata;
 		end
 	end
-	
-	assign rdata1 = registers[raddr1];
-	assign rdata2 = registers[raddr2];
+
+	assign rdata1 = (raddr1 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr1];
+	assign rdata2 = (raddr2 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr2];
 
 endmodule
