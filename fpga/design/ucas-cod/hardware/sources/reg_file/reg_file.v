@@ -15,5 +15,15 @@ module reg_file(
 );
 
 	// TODO: Please add your logic design here
+	reg [`DATA_WIDTH - 1:0] registers [0:31];
+
+	always @(posedge clk) begin
+		if (wen) begin
+			registers[waddr] <= wdata;
+		end
+	end
 	
+	assign rdata1 = registers[raddr1];
+	assign rdata2 = registers[raddr2];
+
 endmodule
