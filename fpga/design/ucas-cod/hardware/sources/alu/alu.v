@@ -37,21 +37,22 @@ module alu(
 	                   (ALUop == 3'b011) ? unsigned_slt_result : // sltu: 无符号比较
 	                   1'b0;
 
-	always @(*) begin
-		case (ALUop)
-			3'b000: result_reg = A & B;        // 按位与
-			3'b001: result_reg = A | B;        // 按位或
-			3'b010: result_reg = adder_Result; // 算术加法
-			3'b011: result_reg = { {`DATA_WIDTH-1{1'b0}}, slt_result }; // sltu: 无符号比较
-			3'b100: result_reg = A ^ B;        // xor: 异或
-			3'b101: result_reg = ~(A | B);     // nor: 或非
-			3'b110: result_reg = adder_Result; // 算术减法
-			3'b111: result_reg = { {`DATA_WIDTH-1{1'b0}}, slt_result }; // slt: 有符号比较
-			default: result_reg = {`DATA_WIDTH{1'b0}}; 
-		endcase
-	end
+	wire [`DATA_WIDTH - 1:0] result_and = A & B;
+	wire [`DATA_WIDTH - 1:0] result_or = A | B;
+	wire [`DATA_WIDTH - 1:0] result_xor = A ^ B;
+	wire [`DATA_WIDTH - 1:0] result_nor = ~(A | B);
+	wire [`DATA_WIDTH - 1:0] result_slt = { {`DATA_WIDTH-1{1'b0}}, slt_result };
 	
-	assign Result = result_reg;
+	assign Result = (ALUop == 3'b000) ? result_and :        // 按位与
+	               (ALUop == 3'b001) ? result_or :         // 按位或
+	               (ALUop == 3'b010) ? adder_Result :      // 算术加法
+	               (ALUop == 3'b011) ? result_slt :        // sltu: 无符号比较
+	               (ALUop == 3'b100) ? result_xor :        // xor: 异或
+	               (ALUop == 3'b101) ? result_nor :        // nor: 或非
+	               (ALUop == 3'b110) ? adder_Result :      // 算术减法
+	               (ALUop == 3'b111) ? result_slt :        // slt: 有符号比较
+	               {`DATA_WIDTH{1'b0}};                    // 默认
+		       
 	assign Overflow = (ALUop == 3'b010 || ALUop == 3'b110) ? adder_Overflow : 1'b0;
 	assign CarryOut = (ALUop == 3'b010) ? adder_CarryOut : (ALUop == 3'b110 || ALUop == 3'b111) ? ~adder_CarryOut :1'b0;
 	assign Zero = (result_reg == {`DATA_WIDTH{1'b0}});

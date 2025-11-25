@@ -46,22 +46,13 @@ module simple_cpu(
 	// ALU信号
 	wire [31:0] alu_result;
 	wire alu_zero, alu_overflow, alu_carry;
-	wire [3:0] alu_op;
+	wire [2:0] alu_op;
 
 	// 控制信号
-	wire reg_dst;        // 0:rt, 1:rd
-	wire alu_src;        // 0:rt_data, 1:立即数
-	wire mem_to_reg;     // 0:alu_result, 1:Read_data
-	wire reg_write;      // 寄存器写使能
-	wire mem_read;       // 存储器读
-	wire mem_write;      // 存储器写
-	wire branch;         // 分支指令
-	wire jump;           // 跳转指令
-	wire jal;            // jal指令
-	wire jr;             // jr指令
-	wire jalr;           // jalr指令
-	wire lui;            // lui指令
-	wire slt_u;          // 无符号比较
+	wire reg_dst, alu_src, mem_to_reg, reg_write;
+	wire branch, jump, jal, jr, jalr, lui;
+	wire mem_read, mem_write;
+	wire use_shift;  // 使用移位器标志
 
 	// PC相关信号
 	reg [31:0] pc_reg;
@@ -92,31 +83,41 @@ module simple_cpu(
 	                (movn_cond && (rt_data != 0)));     // movn: rt≠0时写
 
 	// ALU输入选择
-	wire [31:0] alu_src_a;
-	wire [31:0] alu_src_b;
+	wire [31:0] alu_src_a = rs_data;
+	wire [31:0] alu_src_b = alu_src ? 
+	                       ((opcode == 6'b001100 || opcode == 6'b001101 || opcode == 6'b001110) ? 
+	                        zero_ext_imm : sign_ext_imm) : rt_data;
 
-	// 移位指令的特殊处理
-	assign alu_src_a = (opcode == 6'b000000 && (funct == 6'b000000 || funct == 6'b000011 || funct == 6'b000010)) ? 
-	                  {27'b0, shamt} : // sll/sra/srl: 使用shamt
-	                  (opcode == 6'b000000 && (funct == 6'b000100 || funct == 6'b000111 || funct == 6'b000110)) ? 
-	                  rt_data : // sllv/srav/srlv: 使用rt_data作为移位量
-	                  rs_data;  // 其他: 使用rs_data
+	// 移位器输入
+	wire [31:0] shift_A;
+	wire [4:0] shift_B;
 	
-	assign alu_src_b = (alu_src) ? 
-	                  ((opcode == 6'b001100 || opcode == 6'b001101 || opcode == 6'b001110) ? 
-	                   zero_ext_imm : sign_ext_imm) : // 逻辑指令用零扩展，其他用符号扩展
-	                  rt_data; // R-type指令用rt_data
+	// 移位器输入选择
+	assign shift_A = (opcode == 6'b000000 && 
+	                 (funct == 6'b000000 || funct == 6'b000011 || funct == 6'b000010)) ? 
+	                 rt_data :  // sll/sra/srl: 移位rt_data
+	                 rs_data;   // sllv/srav/srlv: 移位rs_data
+	                 
+	assign shift_B = (opcode == 6'b000000 && 
+	                 (funct == 6'b000000 || funct == 6'b000011 || funct == 6'b000010)) ? 
+	                 shamt :    // sll/sra/srl: 使用shamt
+	                 rt_data[4:0]; // sllv/srav/srlv: 使用rt_data低5位
 
 	// 分支条件判断
 	wire branch_taken;
-	wire bne_cond = (opcode == 6'b000101) && (rs_data != rt_data); // bne
-	wire beq_cond = (opcode == 6'b000100) && (rs_data == rt_data); // beq
-	wire bgez_cond = (opcode == 6'b000001 && rt == 5'b00001) && ($signed(rs_data) >= 0); // bgez
-	wire bgtz_cond = (opcode == 6'b000111 && rt == 5'b00000) && ($signed(rs_data) > 0);  // bgtz
-	wire blez_cond = (opcode == 6'b000110 && rt == 5'b00000) && ($signed(rs_data) <= 0); // blez
-	wire bltz_cond = (opcode == 6'b000001 && rt == 5'b00000) && ($signed(rs_data) < 0);  // bltz
+	wire bne_cond = (opcode == 6'b000101) && (rs_data != rt_data);
+	wire beq_cond = (opcode == 6'b000100) && (rs_data == rt_data);
+	wire bgez_cond = (opcode == 6'b000001 && rt == 5'b00001) && ($signed(rs_data) >= 0);
+	wire bgtz_cond = (opcode == 6'b000111 && rt == 5'b00000) && ($signed(rs_data) > 0);
+	wire blez_cond = (opcode == 6'b000110 && rt == 5'b00000) && ($signed(rs_data) <= 0);
+	wire bltz_cond = (opcode == 6'b000001 && rt == 5'b00000) && ($signed(rs_data) < 0);
 	
-	assign branch_taken = bne_cond || beq_cond || bgez_cond || bgtz_cond || blez_cond || bltz_cond;
+	assign branch_taken = (opcode == 6'b000101 && bne_cond) ||
+	                     (opcode == 6'b000100 && beq_cond) ||
+	                     (opcode == 6'b000001 && rt == 5'b00001 && bgez_cond) ||
+	                     (opcode == 6'b000111 && bgtz_cond) ||
+	                     (opcode == 6'b000110 && blez_cond) ||
+	                     (opcode == 6'b000001 && rt == 5'b00000 && bltz_cond);
 
 	// 下一条PC选择
 	assign next_pc = (jr || jalr) ? rs_data :           // jr/jalr: 寄存器值
@@ -125,7 +126,7 @@ module simple_cpu(
 	                pc_plus_4;                         // 默认: PC+4
 
 	// 存储器接口
-	wire [1:0] mem_addr_low = alu_result[1:0];
+	wire [1:0] mem_addr_low = execute_result[1:0];
 
 	// Write_strb的组合逻辑生成
 	assign Write_strb = MemWrite ? (
@@ -143,6 +144,7 @@ module simple_cpu(
 	) : 4'b0000; // 非写操作时禁用所有字节使能
 	
 	assign Write_data = rt_data;
+	assign Address = execute_result;
 
 	// 实例化模块
 	reg_file rf(
@@ -164,6 +166,13 @@ module simple_cpu(
 		.Result(alu_result)
 	);
 	
+	shifter shift_unit(
+		.A(shift_A),
+		.B(shift_B),
+		.Shiftop(shift_op),
+		.Result(shift_result)
+	);
+
 	control_unit ctrl(
 		.opcode(opcode),
 		.funct(funct),
@@ -190,7 +199,8 @@ module simple_cpu(
 	end
 	
 	assign PC = pc_reg;
-	assign Address = alu_result;
+	assign MemWrite = mem_write;
+	assign MemRead = mem_read;
 
 endmodule
 
@@ -211,12 +221,27 @@ module control_unit(
 	output reg jr,
 	output reg jalr,
 	output reg lui,
-	output reg [3:0] alu_op
+	output reg use_shift,
+	output reg [1:0] shift_op,
+	output reg [2:0] alu_op
 );
 	always @(*) begin
 		// 默认值
-		{reg_dst, alu_src, mem_to_reg, reg_write, mem_read, mem_write, branch, jump, jal, jr, jalr, lui} = 0;
-		alu_op = 4'b0000;
+		reg_dst = 1'b0;
+		alu_src = 1'b0;
+		mem_to_reg = 1'b0;
+		reg_write = 1'b0;
+		mem_read = 1'b0;
+		mem_write = 1'b0;
+		branch = 1'b0;
+		jump = 1'b0;
+		jal = 1'b0;
+		jr = 1'b0;
+		jalr = 1'b0;
+		lui = 1'b0;
+		use_shift = 1'b0;
+		shift_op = 2'b00;
+		alu_op = 3'b000;
 		
 		case (opcode)
 			// R-type指令
@@ -224,40 +249,45 @@ module control_unit(
 				reg_dst = 1'b1;
 				reg_write = 1'b1;
 				case (funct)
-					6'b100001: alu_op = 4'b0010; // addu
-					6'b100011: alu_op = 4'b0110; // subu
-					6'b100100: alu_op = 4'b0000; // and
-					6'b100101: alu_op = 4'b0001; // or
-					6'b100111: alu_op = 4'b0100; // nor
-					6'b100110: alu_op = 4'b0101; // xor
-					6'b101010: alu_op = 4'b0111; // slt
-					6'b101011: alu_op = 4'b0111; // sltu
-					6'b000000: alu_op = 4'b1000; // sll
-					6'b000100: alu_op = 4'b1001; // sllv
-					6'b000011: alu_op = 4'b1010; // sra
-					6'b000111: alu_op = 4'b1011; // srav
-					6'b000010: alu_op = 4'b1100; // srl
-					6'b000110: alu_op = 4'b1101; // srlv
-					6'b001000: jr = 1'b1; // jr
-					6'b001001: begin jalr = 1'b1; reg_write = 1'b1; end // jalr
-					6'b001011, 6'b001010: reg_write = 1'b1; // movn/movz
+					6'b100001: begin alu_op = 3'b010; end // addu
+					6'b100011: begin alu_op = 3'b110; end // subu
+					6'b100100: begin alu_op = 3'b000; end // and
+					6'b100101: begin alu_op = 3'b001; end // or
+					6'b100111: begin alu_op = 3'b101; end // nor
+					6'b100110: begin alu_op = 3'b100; end // xor
+					6'b101010: begin alu_op = 3'b111; end // slt
+					6'b101011: begin alu_op = 3'b011; end // sltu
+					6'b000000: begin use_shift = 1'b1; shift_op = 2'b00; end // sll
+					6'b000100: begin use_shift = 1'b1; shift_op = 2'b00; end // sllv
+					6'b000011: begin use_shift = 1'b1; shift_op = 2'b11; end // sra
+					6'b000111: begin use_shift = 1'b1; shift_op = 2'b11; end // srav
+					6'b000010: begin use_shift = 1'b1; shift_op = 2'b10; end // srl
+					6'b000110: begin use_shift = 1'b1; shift_op = 2'b10; end // srlv
+					6'b001000: begin jr = 1'b1; reg_write = 1'b0; end // jr
+					6'b001001: begin jalr = 1'b1; end // jalr
+					6'b001011, 6'b001010: begin end // movn/movz
+					default: reg_write = 1'b0;
 				endcase
 			end
 			
 			// I-type指令
-			6'b001001: begin alu_src=1; reg_write=1; alu_op=4'b0010; end // addiu
-			6'b001100: begin alu_src=1; reg_write=1; alu_op=4'b0000; end // andi
-			6'b001101: begin alu_src=1; reg_write=1; alu_op=4'b0001; end // ori
-			6'b001110: begin alu_src=1; reg_write=1; alu_op=4'b0101; end // xori
-			6'b001010: begin alu_src=1; reg_write=1; alu_op=4'b0111; end // slti
-			6'b001011: begin alu_src=1; reg_write=1; alu_op=4'b0111; end // sltiu
-			6'b000100, 6'b000101, 6'b000001, 6'b000111, 6'b000110: branch=1; // 分支指令
-			6'b100011: begin alu_src=1; mem_to_reg=1; reg_write=1; mem_read=1; alu_op=4'b0010; end // lw
-			6'b101011: begin alu_src=1; mem_write=1; alu_op=4'b0010; end // sw
+			6'b001001: begin alu_src=1; reg_write=1; alu_op=3'b010; end // addiu
+			6'b001100: begin alu_src=1; reg_write=1; alu_op=3'b000; end // andi
+			6'b001101: begin alu_src=1; reg_write=1; alu_op=3'b001; end // ori
+			6'b001110: begin alu_src=1; reg_write=1; alu_op=3'b100; end // xori
+			6'b001010: begin alu_src=1; reg_write=1; alu_op=3'b111; end // slti
+			6'b001011: begin alu_src=1; reg_write=1; alu_op=3'b011; end // sltiu
+			6'b000100: branch=1; // beq
+			6'b000101: branch=1; // bne
+			6'b000001: branch=1; // bgez/bltz
+			6'b000111: branch=1; // bgtz
+			6'b000110: branch=1; // blez
+			6'b100011: begin alu_src=1; mem_to_reg=1; reg_write=1; mem_read=1; alu_op=3'b010; end // lw
+			6'b101011: begin alu_src=1; mem_write=1; alu_op=3'b010; end // sw
 			6'b100000, 6'b100001, 6'b100100, 6'b100101, 6'b100010, 6'b100110: 
-			          begin alu_src=1; mem_to_reg=1; reg_write=1; mem_read=1; alu_op=4'b0010; end // 加载指令
+			          begin alu_src=1; mem_to_reg=1; reg_write=1; mem_read=1; alu_op=3'b010; end // 加载指令
 			6'b101000, 6'b101001, 6'b101010, 6'b101110: 
-			          begin alu_src=1; mem_write=1; alu_op=4'b0010; end // 存储指令
+			          begin alu_src=1; mem_write=1; alu_op=3'b010; end // 存储指令
 			
 			// J-type指令
 			6'b000010: jump = 1'b1; // j
