@@ -70,6 +70,9 @@ module simple_cpu(
 	                 (jalr) ? 5'd31 :                   // jalr: $ra  
 	                 (reg_dst) ? rd : rt;               // R-type: rd, I-type: rt
 
+	// 最终结果选择：ALU结果或移位器结果
+	wire [31:0] execute_result = use_shift ? shift_result : alu_result;
+
 	// 寄存器写数据选择
 	assign RF_wdata = (jal || jalr) ? pc_plus_4 :       // jal/jalr: 返回地址
 	                 (lui) ? {immediate, 16'b0} :       // lui: 立即数放到高16位
