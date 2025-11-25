@@ -127,29 +127,20 @@ module simple_cpu(
 	// 存储器接口
 	wire [1:0] mem_addr_low = alu_result[1:0];
 
-	always @(*) begin
-		Write_strb = 4'b0000;
-		if (MemWrite) begin
-			case (opcode)
-				6'b101011: Write_strb = 4'b1111; // sw
-				6'b101000: begin // sb
-					case (mem_addr_low)
-						2'b00: Write_strb = 4'b0001;
-						2'b01: Write_strb = 4'b0010;
-						2'b10: Write_strb = 4'b0100;
-						2'b11: Write_strb = 4'b1000;
-					endcase
-				end
-				6'b101001: begin // sh
-					case (mem_addr_low[1])
-						1'b0: Write_strb = 4'b0011;
-						1'b1: Write_strb = 4'b1100;
-					endcase
-				end
-				default: Write_strb = 4'b1111;
-			endcase
-		end
-	end
+	// Write_strb的组合逻辑生成
+	assign Write_strb = MemWrite ? (
+		(opcode == 6'b101011) ? 4'b1111 : // sw
+		(opcode == 6'b101000) ? ( // sb
+			(mem_addr_low == 2'b00) ? 4'b0001 :
+			(mem_addr_low == 2'b01) ? 4'b0010 :
+			(mem_addr_low == 2'b10) ? 4'b0100 :
+			4'b1000
+		) :
+		(opcode == 6'b101001) ? ( // sh
+			(mem_addr_low[1] == 1'b0) ? 4'b0011 : 4'b1100
+		) :
+		4'b1111 // 其他存储指令默认全使能
+	) : 4'b0000; // 非写操作时禁用所有字节使能
 	
 	assign Write_data = rt_data;
 
