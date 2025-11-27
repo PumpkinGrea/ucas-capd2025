@@ -99,9 +99,6 @@ module simple_cpu(
 	wire [31:0] alu_src_b = alu_src ? imm_i : rs2_data;
 
 	// 移位器输入
-	assign use_shift = (opcode == 7'b0010011 && (funct3 == 3'b001 || funct3 == 3'b101)) || 
-	                  (opcode == 7'b0110011 && (funct3 == 3'b001 || funct3 == 3'b101));
-	
 	assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
 	                 (funct3 == 3'b101 && funct7 == 7'b0000000) ? 2'b10 : // SRLI, SRL
 	                 (funct3 == 3'b101 && funct7 == 7'b0100000) ? 2'b11 : // SRAI, SRA
