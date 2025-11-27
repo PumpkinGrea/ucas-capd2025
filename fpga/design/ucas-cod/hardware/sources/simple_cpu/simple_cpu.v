@@ -95,9 +95,13 @@ module simple_cpu(
 	assign RF_wen = reg_write && (rd != 5'b0);  // x0寄存器不能写
 
 	// ALU输入选择
-	wire [31:0] alu_src_a = (auipc || jal) ? pc_reg : rs1_data;
-	wire [31:0] alu_src_b = alu_src ? imm_i : rs2_data;
+	wire [31:0] alu_src_a = (auipc || jal || branch) ? pc_reg : 
+                           (lui) ? 32'b0 : rs1_data;
 
+	wire [31:0] alu_src_b = (auipc || lui) ? imm_u :
+                           (jal) ? imm_j :
+                           (jalr || mem_read || mem_write || (opcode == 7'b0010011)) ? imm_i :
+                           rs2_data;
 	// 移位器输入
 	assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
 	                 (funct3 == 3'b101 && funct7 == 7'b0000000) ? 2'b10 : // SRLI, SRL
@@ -105,28 +109,20 @@ module simple_cpu(
 	                 2'b00;
 	
 	// 分支条件判断
-	wire branch_taken;
-	wire beq_cond = (rs1_data == rs2_data);
-	wire bne_cond = (rs1_data != rs2_data);
-	wire blt_cond = ($signed(rs1_data) < $signed(rs2_data));
-	wire bge_cond = ($signed(rs1_data) >= $signed(rs2_data));
-	wire bltu_cond = (rs1_data < rs2_data);
-	wire bgeu_cond = (rs1_data >= rs2_data);
-	
-	assign branch_taken = (branch && (
-		(funct3 == 3'b000 && beq_cond) ||  // beq
-		(funct3 == 3'b001 && bne_cond) ||  // bne
-		(funct3 == 3'b100 && blt_cond) ||  // blt
-		(funct3 == 3'b101 && bge_cond) ||  // bge
-		(funct3 == 3'b110 && bltu_cond) || // bltu
-		(funct3 == 3'b111 && bgeu_cond)    // bgeu
-	));
+	wire branch_taken = branch && (
+		(funct3 == 3'b000 && alu_zero) ||                    // BEQ
+		(funct3 == 3'b001 && !alu_zero) ||                   // BNE  
+		(funct3 == 3'b100 && alu_result[0]) ||               // BLT
+		(funct3 == 3'b101 && !alu_result[0]) ||              // BGE
+		(funct3 == 3'b110 && alu_result[0]) ||               // BLTU
+		(funct3 == 3'b111 && !alu_result[0])                 // BGEU
+	);
 
 	// 下一条PC选择
-	assign next_pc = (jalr) ? jalr_target :           // jalr: rs1 + imm
-	                (jal) ? jump_target :             // jal: PC + imm_j
-	                (branch_taken) ? branch_target :  // 分支: PC + imm_b
-	                pc_plus_4;                       // 默认: PC+4
+	assign next_pc = (jalr) ? (rs1_data + imm_i) & ~32'b1 :  // JALR
+	                (jal) ? pc_reg + imm_j :                 // JAL
+	                (branch_taken) ? pc_reg + imm_b :        // 分支
+	                pc_plus_4;                              // 默认
 
 	// 存储器接口
 	wire [1:0] mem_addr_low = execute_result[1:0];
