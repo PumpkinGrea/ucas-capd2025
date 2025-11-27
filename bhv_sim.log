@@ -1,0 +1,5 @@
+VCD info: dumpfile fpga/sim_out/alu/dump.vcd opened for output.
+=================================================
+Success: finished alu testbench.
+=================================================
+fpga/design/ucas-cod/hardware/sim/alu/alu_test.v:29: $finish called at 13310 (1ns)

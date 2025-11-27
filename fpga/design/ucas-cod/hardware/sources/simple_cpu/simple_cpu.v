@@ -48,11 +48,15 @@ module simple_cpu(
 	wire alu_zero, alu_overflow, alu_carry;
 	wire [2:0] alu_op;
 
+	// 移位器信号
+	wire [31:0] shift_result;
+	wire [1:0] shift_op;
+	wire use_shift;
+
 	// 控制信号
 	wire reg_dst, alu_src, mem_to_reg, reg_write;
 	wire branch, jump, jal, jr, jalr, lui;
 	wire mem_read, mem_write;
-	wire use_shift;  // 使用移位器标志
 
 	// PC相关信号
 	reg [31:0] pc_reg;
