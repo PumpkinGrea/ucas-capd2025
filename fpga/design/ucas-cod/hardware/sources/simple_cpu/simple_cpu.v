@@ -96,7 +96,17 @@ module simple_cpu(
 
 	// ALU输入选择
 	wire [31:0] alu_src_a = rs1_data;
-	wire [31:0] alu_src_b = (alu_src) ? imm_i : rs2_data;
+
+	wire [31:0] selected_imm;
+	assign selected_imm = (opcode == 7'b0100011) ? imm_s :  // 存储指令用imm_s
+                     		(opcode == 7'b1100011) ? imm_b :  // 分支指令用imm_b  
+                     		(opcode == 7'b1101111) ? imm_j :  // JAL指令用imm_j
+                     		(opcode == 7'b1100111) ? imm_i :  // JALR指令用imm_i
+                     		(opcode == 7'b0010111) ? imm_u :  // AUIPC指令用imm_u
+                     		(opcode == 7'b0110111) ? imm_u :  // LUI指令用imm_u
+                     		imm_i;                            // 默认用imm_i
+
+wire [31:0] alu_src_b = (alu_src) ? selected_imm : rs2_data;
 
 	// 移位器输入
 	assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
