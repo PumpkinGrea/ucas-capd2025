@@ -164,6 +164,8 @@ module simple_cpu(
 		.A(alu_src_a),
 		.B(alu_src_b),
 		.ALUop(alu_op),
+		.Overflow(alu_overflow),
+		.CarryOut(alu_carryout),
 		.Zero(alu_zero),
 		.Result(alu_result)
 	);
@@ -226,13 +228,12 @@ module control_unit(
 	output reg [2:0] alu_op
 );
 	
-	always @(*) begin
-		// 默认值
+	always @(*) begin	
 		alu_src = 1'b0;
 		mem_to_reg = 1'b0;
 		reg_write = 1'b0;
 		mem_read = 1'b0;
-		mem_write = 1'b0;
+		mem_write = 1'b0;  // 关键：默认不写存储器
 		branch = 1'b0;
 		jump = 1'b0;
 		jal = 1'b0;
@@ -240,8 +241,7 @@ module control_unit(
 		lui = 1'b0;
 		auipc = 1'b0;
 		use_shift = 1'b0;
-		alu_op = 3'b000;
-		
+		alu_op = 3'b010;   // 默认使用ADD操作	
 		case (opcode)
 			// LUI指令
 			7'b0110111: begin
@@ -349,22 +349,8 @@ module control_unit(
 					3'b111: alu_op = 3'b000; // AND
 				endcase
 			end
-			
 			default: begin
-				// 未定义指令，所有控制信号置0
-				alu_src = 1'b0;
-				mem_to_reg = 1'b0;
-				reg_write = 1'b0;
-				mem_read = 1'b0;
-				mem_write = 1'b0;
-				branch = 1'b0;
-				jump = 1'b0;
-				jal = 1'b0;
-				jalr = 1'b0;
-				lui = 1'b0;
-				auipc = 1'b0;
-				use_shift = 1'b0;
-				alu_op = 3'b000;
+				// 所有信号保持默认值，确保安全
 			end
 		endcase
 	end
