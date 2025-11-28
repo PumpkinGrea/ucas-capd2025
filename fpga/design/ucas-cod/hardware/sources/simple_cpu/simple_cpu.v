@@ -65,7 +65,7 @@ module simple_cpu(
 	wire [31:0] pc_plus_4 = pc_reg + 4;
 	wire [31:0] branch_target = pc_reg + imm_b;
 	wire [31:0] jump_target = pc_reg + imm_j;
-	wire [31:0] jalr_target = (rs1_data + imm_i) & ~32'b1;  // 最低位置0
+	wire [31:0] jalr_target = rs1_data + imm_i;
 	wire [31:0] next_pc;
 
 	// 寄存器写地址选择
@@ -95,13 +95,9 @@ module simple_cpu(
 	assign RF_wen = reg_write && (rd != 5'b0);  // x0寄存器不能写
 
 	// ALU输入选择
-	wire [31:0] alu_src_a = (auipc || jal || branch) ? pc_reg : 
-                           (lui) ? 32'b0 : rs1_data;
+	wire [31:0] alu_src_a = rs1_data;
+	wire [31:0] alu_src_b = (alu_src) ? imm_i : rs2_data;
 
-	wire [31:0] alu_src_b = (auipc || lui) ? imm_u :
-                           (jal) ? imm_j :
-                           (jalr || mem_read || mem_write || (opcode == 7'b0010011)) ? imm_i :
-                           rs2_data;
 	// 移位器输入
 	assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
 	                 (funct3 == 3'b101 && funct7 == 7'b0000000) ? 2'b10 : // SRLI, SRL
@@ -110,12 +106,12 @@ module simple_cpu(
 	
 	// 分支条件判断
 	wire branch_taken = branch && (
-		(funct3 == 3'b000 && alu_zero) ||                    // BEQ
-		(funct3 == 3'b001 && !alu_zero) ||                   // BNE  
-		(funct3 == 3'b100 && alu_result[0]) ||               // BLT
-		(funct3 == 3'b101 && !alu_result[0]) ||              // BGE
-		(funct3 == 3'b110 && alu_result[0]) ||               // BLTU
-		(funct3 == 3'b111 && !alu_result[0])                 // BGEU
+		(funct3 == 3'b000 && alu_zero) ||        // BEQ: 相等
+		(funct3 == 3'b001 && !alu_zero) ||       // BNE: 不相等
+		(funct3 == 3'b100 && alu_result[0]) ||   // BLT: 有符号小于
+		(funct3 == 3'b101 && !alu_result[0]) ||  // BGE: 有符号大于等于
+		(funct3 == 3'b110 && alu_result[0]) ||   // BLTU: 无符号小于
+		(funct3 == 3'b111 && !alu_result[0])     // BGEU: 无符号大于等于
 	);
 
 	// 下一条PC选择
@@ -203,9 +199,8 @@ module simple_cpu(
 	end
 	
 	assign PC = pc_reg;
-	assign MemWrite = mem_write;
 	assign MemRead = mem_read;
-
+	assign MemWrite = mem_write;
 endmodule
 
 // 控制单元
@@ -233,7 +228,7 @@ module control_unit(
 		mem_to_reg = 1'b0;
 		reg_write = 1'b0;
 		mem_read = 1'b0;
-		mem_write = 1'b0;  // 关键：默认不写存储器
+		mem_write = 1'b0;
 		branch = 1'b0;
 		jump = 1'b0;
 		jal = 1'b0;
@@ -274,17 +269,14 @@ module control_unit(
 			end
 			
 			// 分支指令 (6条)
-			7'b1100011: begin
-				branch = 1'b1;
-				case (funct3)
-					3'b000: alu_op = 3'b110; // BEQ
-					3'b001: alu_op = 3'b110; // BNE
-					3'b100: alu_op = 3'b111; // BLT
-					3'b101: alu_op = 3'b111; // BGE
-					3'b110: alu_op = 3'b011; // BLTU
-					3'b111: alu_op = 3'b011; // BGEU
-				endcase
-			end
+    			7'b1100011: begin
+        		branch = 1;
+        		case (funct3)
+            			3'b000, 3'b001: alu_op = 3'b110; // BEQ, BNE: 减法
+            			3'b100, 3'b101: alu_op = 3'b111; // BLT, BGE: 有符号比较
+            			3'b110, 3'b111: alu_op = 3'b011; // BLTU, BGEU: 无符号比较
+        		endcase
+    			end
 			
 			// 加载指令 (5条)
 			7'b0000011: begin
