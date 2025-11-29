@@ -76,12 +76,25 @@ module simple_cpu(
 
 	// 加载数据的符号扩展和零扩展处理
 	wire [31:0] load_data;
-	assign load_data = (funct3 == 3'b000) ? {{24{Read_data[7]}}, Read_data[7:0]} :    // LB
-	                  (funct3 == 3'b001) ? {{16{Read_data[15]}}, Read_data[15:0]} :   // LH
-	                  (funct3 == 3'b010) ? Read_data :                                // LW
-	                  (funct3 == 3'b100) ? {24'b0, Read_data[7:0]} :                  // LBU
-	                  (funct3 == 3'b101) ? {16'b0, Read_data[15:0]} :                 // LHU
-	                  32'b0;
+
+	// 字节选择逻辑
+	wire [7:0] loaded_byte;
+	assign loaded_byte = (Address[1:0] == 2'b00) ? Read_data[7:0] :
+			(Address[1:0] == 2'b01) ? Read_data[15:8] :
+			(Address[1:0] == 2'b10) ? Read_data[23:16] :
+			Read_data[31:24];
+
+	// 半字选择逻辑  
+	wire [15:0] loaded_halfword;
+	assign loaded_halfword = (Address[1] == 1'b0) ? Read_data[15:0] :
+				Read_data[31:16];
+
+	assign load_data = (funct3 == 3'b000) ? {{24{loaded_byte[7]}}, loaded_byte} :    // LB: 有符号字节加载
+			(funct3 == 3'b001) ? {{16{loaded_halfword[15]}}, loaded_halfword} :   // LH: 有符号半字加载
+			(funct3 == 3'b010) ? Read_data :                                // LW: 字加载
+			(funct3 == 3'b100) ? {24'b0, loaded_byte} :                  // LBU: 无符号字节加载
+			(funct3 == 3'b101) ? {16'b0, loaded_halfword} :                 // LHU: 无符号半字加载
+			32'b0;
 
 	// 寄存器写数据选择
 	assign RF_wdata = (jal || jalr) ? pc_plus_4 :       // jal/jalr: 返回地址
