@@ -106,7 +106,7 @@ module simple_cpu(
                      		(opcode == 7'b0110111) ? imm_u :  // LUI指令用imm_u
                      		imm_i;                            // 默认用imm_i
 
-wire [31:0] alu_src_b = (alu_src) ? selected_imm : rs2_data;
+	wire [31:0] alu_src_b = (alu_src) ? selected_imm : rs2_data;
 
 	// 移位器输入
 	assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
@@ -209,8 +209,7 @@ wire [31:0] alu_src_b = (alu_src) ? selected_imm : rs2_data;
 	end
 	
 	assign PC = pc_reg;
-	assign MemRead = mem_read;
-	assign MemWrite = mem_write;
+
 endmodule
 
 // 控制单元
