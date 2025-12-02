@@ -82,74 +82,107 @@ module custom_cpu(
 	
 	reg [3:0] current_state, next_state;
 
-// 指令解码相关信号
-	wire [6:0] opcode;
-	wire [4:0] rd;
-	wire [2:0] funct3;
-	wire [4:0] rs1, rs2;
-	wire [6:0] funct7;
-
-// 立即数格式
-	wire [31:0] imm_i, imm_s, imm_b, imm_u, imm_j;
-	wire [4:0]  shamt;
-	
-// 寄存器文件信号
-	wire [31:0] rs1_data, rs2_data;
-	reg         RF_wen;
-	reg  [4:0]  RF_waddr;
-	wire [31:0] RF_wdata;
-	
-// ALU信号
-	wire [31:0] alu_result;
-	wire        alu_zero, alu_overflow, alu_carry;
-	reg  [2:0]  alu_op;
-	
-// 移位器信号
-	wire [31:0] shift_result;
-	reg  [1:0]  shift_op;
-	reg         use_shift;
-
-// 流水线寄存器
-	reg  [31:0] if_id_pc;
-	reg  [31:0] if_id_instruction;
-	reg  [31:0] id_ex_pc;
-	reg  [31:0] id_ex_imm;
-	reg  [31:0] id_ex_rs1_data;
-	reg  [31:0] id_ex_rs2_data;
-	reg  [4:0]  id_ex_rd;
-	reg  [2:0]  id_ex_funct3;
-	reg  [6:0]  id_ex_opcode;
-	reg  [6:0]  id_ex_funct7;
-	reg  [4:0]  id_ex_shamt;
-
-// ALU输入选择
-	wire [31:0] alu_src_a, alu_src_b;
-	
-// 最终结果选择
-	wire [31:0] execute_result;
-	
-// 加载数据处理
-	wire [31:0] load_data;
-	wire [7:0]  loaded_byte;
-	wire [15:0] loaded_halfword;
-	
-// 分支条件判断
-	wire branch_taken;
-	
-// 存储器接口
-	wire [1:0] mem_addr_low;
-
-// inst_retire信号
+// PC和流水线寄存器
+	reg [31:0] pc_reg;
+	reg [31:0] if_id_pc;
+	reg [31:0] if_id_instruction;
+	reg [31:0] id_ex_pc;
+	reg [31:0] id_ex_imm;
+	reg [31:0] id_ex_rs1_data;
+	reg [31:0] id_ex_rs2_data;
+	reg [4:0]  id_ex_rd;
+	reg [2:0]  id_ex_funct3;
+	reg [6:0]  id_ex_opcode;
+	reg [6:0]  id_ex_funct7;
+	reg [4:0]  id_ex_shamt;
 	reg [69:0] inst_retire_reg;
-
-// 握手信号
+	
+	// 控制信号
+	reg alu_src;
+	reg mem_to_reg;
+	reg reg_write;
+	reg branch;
+	reg jump;
+	reg jal;
+	reg jalr;
+	reg lui;
+	reg auipc;
+	reg mem_read;
+	reg mem_write;
+	reg [2:0] alu_op;
+	reg [1:0] shift_op;
+	reg use_shift;
+	
+	// 握手信号
 	reg inst_req_valid_reg;
 	reg inst_ready_reg;
 	reg read_data_ready_reg;
 	
-// 内部信号
+	// 内部连线（wire类型）
+	wire [6:0] opcode;
+	wire [4:0] rd;
+	wire [2:0] funct3;
+	wire [4:0] rs1;
+	wire [4:0] rs2;
+	wire [6:0] funct7;
+	
+	// 立即数
+	wire [31:0] imm_i;
+	wire [31:0] imm_s;
+	wire [31:0] imm_b;
+	wire [31:0] imm_u;
+	wire [31:0] imm_j;
+	wire [4:0]  shamt;
+	
+	// 寄存器文件信号
+	wire [31:0] rs1_data;
+	wire [31:0] rs2_data;
+	wire RF_wen;     
+	wire [4:0] RF_waddr; 
+	wire [31:0] RF_wdata;
+	
+	// ALU信号
+	wire [31:0] alu_result;
+	wire alu_zero;
+	wire alu_overflow;
+	wire alu_carry;
+	
+	// 移位器信号
+	wire [31:0] shift_result;
+	
+	// PC计算信号
+	wire [31:0] pc_plus_4;
+	wire [31:0] branch_target;
+	wire [31:0] jump_target;
+	wire [31:0] jalr_target;
+	reg [31:0] next_pc; 
+	
+	// 立即数选择
 	wire [31:0] selected_imm;
+	
+	// 执行结果
+	wire [31:0] execute_result;
+	
+	// 加载数据
+	wire [31:0] load_data;
+	wire [7:0]  loaded_byte;
+	wire [15:0] loaded_halfword;
+	
+	// 分支判断
+	wire branch_taken;
+	
+	// 存储器接口
+	wire [1:0] mem_addr_low;
+	
+	// 写回数据（改为wire，用assign赋值）
 	wire [31:0] wb_data;
+
+// 连接输出
+	assign Inst_Req_Valid = inst_req_valid_reg;
+	assign Inst_Ready = inst_ready_reg;
+	assign Read_data_Ready = read_data_ready_reg;
+	assign PC = pc_reg;
+	assign inst_retire = inst_retire_reg;
 
 // 提取指令字段
 	assign opcode = if_id_instruction[6:0];
@@ -425,7 +458,6 @@ module custom_cpu(
 	end
 
 // 立即数选择
-	wire [31:0] selected_imm;
 	assign selected_imm = (opcode == 7'b0100011) ? imm_s :  // 存储指令
 			(opcode == 7'b1100011) ? imm_b :  // 分支指令
 			(opcode == 7'b1101111) ? imm_j :  // JAL
