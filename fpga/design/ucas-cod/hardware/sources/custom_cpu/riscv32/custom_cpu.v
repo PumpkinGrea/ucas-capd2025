@@ -63,11 +63,11 @@ module custom_cpu(
 *   retired PC                  (31: 0, 32-bit)
 * }
 *
-*/
+*
   wire [69:0] inst_retire;
-
+*/
 // TODO: Please add your custom CPU code here
-/*
+
 // ==================== 流水线寄存器定义 ====================
 	
 	// IF/ID流水线寄存器
@@ -594,9 +594,9 @@ module custom_cpu(
 // ==================== 指令退休信息 ====================
 	
 	assign inst_retire = {rf_wen, rf_waddr, rf_wdata, mem_wb_pc};
-	*/
+	
 endmodule
-/*
+
 // 控制单元
 module control_unit(
 	input [6:0] opcode,      // 7位opcode
@@ -741,4 +741,3 @@ module control_unit(
 		endcase
 	end
 endmodule
-*/
