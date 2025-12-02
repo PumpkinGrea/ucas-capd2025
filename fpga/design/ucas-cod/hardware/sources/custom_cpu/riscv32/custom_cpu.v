@@ -64,7 +64,6 @@ module custom_cpu(
 * }
 *
 */
-  wire [69:0] inst_retire;
 
 // TODO: Please add your custom CPU code here
 
@@ -150,7 +149,7 @@ module custom_cpu(
 	
 // 内部信号
 	wire [31:0] selected_imm;
-	reg  [31:0] wb_data;
+	wire [31:0] wb_data;
 
 // 提取指令字段
 	assign opcode = if_id_instruction[6:0];
@@ -426,17 +425,14 @@ module custom_cpu(
 	end
 
 // 立即数选择
-	always @(*) begin
-		case (opcode)
-			7'b0100011: selected_imm = imm_s;  // 存储指令
-			7'b1100011: selected_imm = imm_b;  // 分支指令
-			7'b1101111: selected_imm = imm_j;  // JAL
-			7'b1100111: selected_imm = imm_i;  // JALR
-			7'b0010111: selected_imm = imm_u;  // AUIPC
-			7'b0110111: selected_imm = imm_u;  // LUI
-			default: selected_imm = imm_i;     // 默认
-		endcase
-	end
+	wire [31:0] selected_imm;
+	assign selected_imm = (opcode == 7'b0100011) ? imm_s :  // 存储指令
+			(opcode == 7'b1100011) ? imm_b :  // 分支指令
+			(opcode == 7'b1101111) ? imm_j :  // JAL
+			(opcode == 7'b1100111) ? imm_i :  // JALR
+			(opcode == 7'b0010111) ? imm_u :  // AUIPC
+			(opcode == 7'b0110111) ? imm_u :  // LUI
+			imm_i;  // 默认
 
 // 控制信号生成
 	always @(*) begin
