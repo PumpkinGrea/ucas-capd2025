@@ -6,4 +6,4 @@ variables:
   CPU_ISA: "riscv32"
 
   # SIM_DUT_TYPE can be "single_cycle", "multi_cycle", "turbo"
-  SIM_DUT_TYPE: "turbo"
+  SIM_DUT_TYPE: "multi_cycle"
