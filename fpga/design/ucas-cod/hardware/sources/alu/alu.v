@@ -18,6 +18,9 @@ module alu(
 	wire adder_Overflow;
 	wire adder_CarryOut;
 
+	wire signed_slt_result;
+	wire unsigned_slt_result;
+
 	// 加法器输入选择
 	assign adder_B = (ALUop == 3'b010) ? B :        // ADD: B
 	                 (ALUop == 3'b110 || ALUop == 3'b111 || ALUop == 3'b011) ? ~B : // SUB/SLT/SLTU: ~B
@@ -27,7 +30,7 @@ module alu(
 	                       (ALUop == 3'b110 || ALUop == 3'b111 || ALUop == 3'b011) ? 1'b1 : // SUB/SLT/SLTU: 1
 	                       1'b0;                      // 其他: 0
 
-	assign {adder_CarryOut, adder_Result} = A + adder_B + adder_CarryIn;
+	assign {adder_CarryOut, adder_Result} = A + adder_B + {32'b0, adder_CarryIn};
 	// 溢出检测（仅对有符号加减法）
 	assign adder_Overflow = (ALUop == 3'b010 || ALUop == 3'b110) ? 
 	                       (A[`DATA_WIDTH-1] == adder_B[`DATA_WIDTH-1]) && 
