@@ -65,20 +65,12 @@ reg [3:0] next_state;
 
     // ==================== 寄存器 ====================
 reg [31:0] pc_reg;
-reg [31:0] pc_cur_reg;      // 当前指令的PC值
-reg [31:0] pc_plus_4_reg;   // 当前指令的PC+4值
 reg [31:0] ir_reg;          // 指令寄存器
 reg [31:0] alu_result_reg;
 reg [31:0] rs1_data_reg;
 reg [31:0] rs2_data_reg;
 reg [31:0] imm_reg;
 reg [31:0] mem_data_reg;    // 内存读取的数据寄存器
-
-// ==================== PC相关信号 ====================
-wire [31:0] pc_plus_4 = pc_cur_reg + 4;
-wire [31:0] branch_target = pc_cur_reg + imm_b;
-wire [31:0] jump_target = pc_cur_reg + imm_j;
-wire [31:0] jalr_target = rs1_data_reg + imm_i;
 
     // ==================== 指令解码信号 ====================
     wire [6:0] opcode = ir_reg[6:0];
@@ -106,6 +98,7 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
     wire [31:0] alu_result;
     wire        alu_zero, alu_overflow, alu_carry;
     wire [2:0]  alu_op;
+    wire [31:0] alu_src_a, alu_src_b;
     
     // ==================== 移位器信号 ====================
     wire [31:0] shift_result;
@@ -113,15 +106,10 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
     wire        use_shift;
     
     // ==================== 控制信号 ====================
-    wire        alu_src, mem_to_reg, reg_write;
+    wire        alu_src, mem_to_reg, reg_write_ctrl;
     wire        branch, jump, jal, jalr, lui, auipc;
-    wire        mem_read, mem_write;
+    wire        mem_read_ctrl, mem_write_ctrl;
     
-    // ==================== PC相关信号 ====================
-    wire [31:0] pc_plus_4 = pc_reg + 4;
-    wire [31:0] branch_target = pc_reg + imm_b;
-    wire [31:0] jump_target = pc_reg + imm_j;
-    wire [31:0] jalr_target = rs1_data_reg + imm_i;
     
     // ==================== 分支条件判断 ====================
     wire branch_taken = branch && (
@@ -132,6 +120,15 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
         (funct3 == 3'b110 && alu_result[0]) ||   // BLTU: 无符号小于
         (funct3 == 3'b111 && !alu_result[0])     // BGEU: 无符号大于等于
     );
+
+    // ==================== PC计算逻辑 ====================
+    wire [31:0] pc_plus_4 = pc_reg + 4;
+    wire [31:0] next_pc;
+
+    assign next_pc = (jal) ? (pc_reg + imm_j) :
+        	     (jalr) ? ((rs1_data_reg + imm_i) & ~32'b1) :
+                     (branch_taken) ? (pc_reg + imm_b) :
+                     pc_plus_4;
 
     // ==================== 加载数据处理 ====================
     wire [1:0] mem_addr_low = alu_result_reg[1:0];
@@ -157,8 +154,8 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
                       32'b0;
     
     // ==================== ALU输入选择 ====================
-    wire [31:0] alu_src_a = rs1_data_reg;
-    wire [31:0] alu_src_b = (alu_src) ? imm_reg : rs2_data_reg;
+    assign alu_src_a = rs1_data_reg;
+    assign alu_src_b = (alu_src) ? imm_reg : rs2_data_reg;
     
     // ==================== 移位器输入 ====================
     assign shift_op = (funct3 == 3'b001) ? 2'b00 :                    // SLLI, SLL
@@ -175,7 +172,7 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
                      alu_result_reg;                    // 其他: ALU结果
     
     assign RF_waddr = rd;
-    assign RF_wen = (state == STATE_WRITE_BACK) && reg_write && (rd != 5'b0);
+    assign RF_wen = (state == STATE_WRITE_BACK) && reg_write_ctrl && (rd != 5'b0);
 
     // ==================== 存储器接口 ====================
     assign Address = alu_result_reg;
@@ -235,9 +232,9 @@ control_unit ctrl(
     .funct7(funct7),
     .alu_src(alu_src),
     .mem_to_reg(mem_to_reg),
-    .reg_write(reg_write),
-    .mem_read(mem_read),
-    .mem_write(mem_write),
+    .reg_write(reg_write_ctrl),
+    .mem_read(mem_read_ctrl),
+    .mem_write(mem_write_ctrl),
     .branch(branch),
     .jump(jump),
     .jal(jal),
@@ -285,17 +282,14 @@ control_unit ctrl(
             end
             
             STATE_EXECUTE: begin
-                // 根据指令类型决定下一个状态
-                if (branch) begin
-                    next_state = STATE_FETCH;       // B型指令返回取指
-                end else if (mem_read) begin
-                    next_state = STATE_MEM_READ;    // Load指令进入内存读
-                end else if (mem_write) begin
-                    next_state = STATE_MEM_WRITE;   // Store指令进入内存写
-                end else begin
-                    next_state = STATE_WRITE_BACK;  // 其他指令进入写回
-                end
-            end
+            // 根据指令类型决定下一个状态
+            case (opcode)
+                7'b1100011: next_state = STATE_FETCH;     // B型指令
+                7'b0000011: next_state = STATE_MEM_READ;  // Load指令
+                7'b0100011: next_state = STATE_MEM_WRITE; // Store指令
+                default:    next_state = STATE_WRITE_BACK; // 其他指令
+            endcase
+            end  
             
             STATE_MEM_WRITE: begin
                 if (Mem_Req_Ready) begin
@@ -331,63 +325,10 @@ control_unit ctrl(
         endcase
     end
     
-    // ==================== PC更新逻辑 ====================
- always @(posedge clk or posedge rst) begin
-    if (rst) begin
-        pc_reg <= 32'h00000000;
-    end else begin
-        case (state)
-            STATE_EXECUTE: begin
-                // B型指令在执行阶段更新PC
-                if (branch) begin
-                    if (branch_taken) begin
-                        pc_reg <= pc_cur_reg + imm_b;  // 分支跳转
-                    end else begin
-                        pc_reg <= pc_plus_4_reg;       // 顺序执行
-                    end
-                end
-            end
-            
-            STATE_MEM_WRITE: begin
-                // S型指令在内存写阶段更新PC
-                if (mem_write) begin
-                    pc_reg <= pc_plus_4_reg;
-                end
-            end
-            
-            STATE_WRITE_BACK: begin
-                // 其他指令（R型、I型、U型、J型）在写回阶段更新PC
-                if (!branch && !mem_write) begin
-                    if (jalr) begin
-                        pc_reg <= (rs1_data_reg + imm_i) & ~32'b1;  // JALR指令
-                    end else if (jal) begin
-                        pc_reg <= pc_cur_reg + imm_j;               // JAL指令
-                    end else if (lui || auipc) begin
-                        // LUI和AUIPC指令：PC+4
-                        pc_reg <= pc_plus_4_reg;
-                    end else if (reg_write && !mem_to_reg) begin
-                        // R型和I型运算指令：PC+4
-                        pc_reg <= pc_plus_4_reg;
-                    end else if (mem_read && mem_to_reg) begin
-                        // Load指令：PC+4
-                        pc_reg <= pc_plus_4_reg;
-                    end
-                end
-            end
-            
-            default: begin
-                // 其他状态不更新PC
-            end
-        endcase
-    end
-end
-    
     // ==================== 寄存器更新逻辑 ====================
 always @(posedge clk or posedge rst) begin
     if (rst) begin
         pc_reg <= 32'h00000000;
-        pc_cur_reg <= 32'h00000000;
-        pc_plus_4_reg <= 32'h00000000;
         ir_reg <= 32'b0;
         alu_result_reg <= 32'b0;
         rs1_data_reg <= 32'b0;
@@ -396,12 +337,6 @@ always @(posedge clk or posedge rst) begin
         mem_data_reg <= 32'b0;
     end else begin
         case (state)
-            STATE_FETCH: begin
-                // 保存当前PC值
-                pc_cur_reg <= pc_reg;
-                pc_plus_4_reg <= pc_reg + 4;
-            end
-            
             STATE_FETCH_WAIT: begin
                 if (Inst_Valid) begin
                     ir_reg <= Instruction;
@@ -432,11 +367,29 @@ always @(posedge clk or posedge rst) begin
                 end else begin
                     alu_result_reg <= alu_result;
                 end
+		// PC更新：对于B型指令，在执行阶段更新PC
+                if (opcode == 7'b1100011) begin
+                    pc_reg <= next_pc;
+                end
             end
-            
+
+            STATE_MEM_WRITE: begin
+                // S型指令：在内存写阶段更新PC（当握手完成时）
+                if (opcode == 7'b0100011 && Mem_Req_Ready) begin
+                    pc_reg <= next_pc;
+                end
+            end
+
             STATE_MEM_WAIT: begin
                 if (Read_data_Valid) begin
                     mem_data_reg <= load_data;
+                end
+            end
+
+	    STATE_WRITE_BACK: begin
+                // PC更新：对于其他指令，在写回阶段更新PC
+                if (opcode != 7'b1100011) begin
+                    pc_reg <= next_pc;
                 end
             end
             
