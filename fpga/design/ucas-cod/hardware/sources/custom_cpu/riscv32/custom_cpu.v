@@ -104,7 +104,7 @@ wire [31:0] jalr_target = rs1_data_reg + imm_i;
 
     // ==================== ALU信号 ====================
     wire [31:0] alu_result;
-    wire        alu_zero;
+    wire        alu_zero, alu_overflow, alu_carry;
     wire [2:0]  alu_op;
     
     // ==================== 移位器信号 ====================
@@ -537,6 +537,7 @@ module control_unit(
                     3'b000, 3'b001: alu_op = 3'b110; // BEQ, BNE: 减法
                     3'b100, 3'b101: alu_op = 3'b111; // BLT, BGE: 有符号比较
                     3'b110, 3'b111: alu_op = 3'b011; // BLTU, BGEU: 无符号比较
+		    default: alu_op = 3'b110;
                 endcase
             end
             
@@ -599,6 +600,21 @@ module control_unit(
                     3'b111: alu_op = 3'b000; // AND
                 endcase
             end
+	    default: begin
+		alu_src = 1'b0;
+		mem_to_reg = 1'b0;
+		reg_write = 1'b0;
+		mem_read = 1'b0;
+		mem_write = 1'b0;
+		branch = 1'b0;
+		jump = 1'b0;
+		jal = 1'b0;
+		jalr = 1'b0;
+		lui = 1'b0;
+		auipc = 1'b0;
+		use_shift = 1'b0;
+		alu_op = 3'b010;
+	     end
         endcase
     end
 endmodule
