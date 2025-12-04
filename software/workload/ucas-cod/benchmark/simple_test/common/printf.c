@@ -252,7 +252,7 @@ puts(const char *s)
 	//TODO: Add your driver code here 
 	int len = 0;
     
-    if (s == NULL) {
+    if (!s) {
         return 0;
     }
     
