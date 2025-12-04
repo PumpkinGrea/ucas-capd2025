@@ -250,6 +250,37 @@ int
 puts(const char *s)
 {
 	//TODO: Add your driver code here 
+	int len = 0;
+    
+    if (s == NULL) {
+        return 0;
+    }
+    
+    // 遍历字符串直到遇到空字符
+    while (*s != '\0') {
+        // 等待UART TX FIFO不满
+        while (uart[UART_STATUS] & UART_TX_FIFO_FULL) {
+            // 忙等待，直到TX FIFO有空位
+        }
+        
+        // 将字符写入UART TX FIFO
+        uart[UART_TX_FIFO] = *s;
+        
+        // 如果遇到换行符，还需要发送回车符（\r）
+        if (*s == '\n') {
+            // 再次等待TX FIFO不满
+            while (uart[UART_STATUS] & UART_TX_FIFO_FULL) {
+                // 忙等待
+            }
+            // 发送回车符
+            uart[UART_TX_FIFO] = '\r';
+        }
+        
+        s++;
+        len++;
+    }
+    
+    return len;  // 返回发送的字符数
 }
 
 int
