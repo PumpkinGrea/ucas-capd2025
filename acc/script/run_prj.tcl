@@ -19,11 +19,11 @@ make_wrapper -files [get_files $bd_path] -top
 add_files -norecurse $wrapper_path
 
 reset_run synth_1
-launch_runs synth_1 -jobs 100
+launch_runs synth_1 -jobs 40
 wait_on_run synth_1
-launch_runs impl_1 -jobs 100
+launch_runs impl_1 -jobs 40
 wait_on_run impl_1
-launch_runs impl_1 -to_step write_bitstream -jobs 100
+launch_runs impl_1 -to_step write_bitstream -jobs 40
 wait_on_run impl_1
 # open_run impl_1
 exit
