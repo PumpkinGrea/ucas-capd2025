@@ -334,3 +334,49 @@ wav_gen:
     - reuse_hw
     - reuse_sw
     - emu_run
+
+#=============================================================
+mmult_bit_gen:
+  stage: bit_gen
+  tags:
+    - ucas_cod_mmult
+  script:
+    - source /opt/Xilinx_2024.2/Vivado/2024.2/settings64.sh
+    - Default_val=" "
+    - cd acc/mmult
+    - bash run_hls.sh
+    - cd ../script
+    - sh program_fpga.sh run_prj.tcl $CI_PROJECT_DIR $default_val
+    - cp $CI_PROJECT_DIR/pcie_mmult/pcie_mmult.runs/impl_1/pcie_mmult_wrapper.bit $CI_PROJECT_DIR/acc/pcie_mmult_wrapper.bit
+    - cp $CI_PROJECT_DIR/pcie_mmult/pcie_mmult.runs/impl_1/pcie_mmult_wrapper.ltx $CI_PROJECT_DIR/acc/pcie_mmult_wrapper.ltx
+  rules:
+    - if: '$TARGET_DESIGN == "run_bert"'
+  timeout: 6hours
+  artifacts:
+    name: "$CI_JOB_STAGE-$CI_COMMIT_REF_NAME-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - $CI_PROJECT_DIR/acc/pcie_mmult_wrapper.bit
+      - $CI_PROJECT_DIR/acc/pcie_mmult_wrapper.ltx
+      - $CI_PROJECT_DIR/acc/mmult/MatMul_SA/solution1/syn/report/mmult_accel_csynth.rpt
+
+acc_deploy:
+  stage: fpga_run
+  tags:
+    - run_bert
+  script:
+    - cd acc/script
+    - BD_index="210017937722A"
+    - device_address=$(lspci | grep "Xilinx" | awk '{print $1}')
+    - echo $device_address
+    - sh mask-pcie-error.sh 0000:$device_address
+    - sh program_fpga.sh deploy_bitstream.tcl $CI_PROJECT_DIR/acc/pcie_mmult_wrapper.bit $BD_index
+    - sh rescan-pci.sh $device_address
+    - cd ../cdma/src
+    - python3 setup.py build_ext --inplace
+    - bash ../setup-hugetlbfs.sh
+    - PCI_ADDR=0000:$device_address python3 Quant_distilBERT.py
+
+  dependencies:
+    - mmult_bit_gen
+  rules:
+    - if: '$TARGET_DESIGN == "run_bert"'
