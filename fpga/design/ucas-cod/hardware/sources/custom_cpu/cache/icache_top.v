@@ -67,6 +67,10 @@ reg [23:0] req_tag_reg;      // 存储请求的tag
 reg [2:0]  req_set_reg;      // 存储请求的set
 reg [4:0]  req_offset_reg;   // 存储请求的offset
 
+// ==================== 循环变量声明 ====================
+integer i, j;
+integer min_idx;
+
 // ==================== 缓存存储 ====================
 // Valid位和LRU计数器
 reg valid_ram [0:`CACHE_SET-1][0:`CACHE_WAY-1];
@@ -184,7 +188,7 @@ always @(*) begin
     hit = 1'b0;
     hit_way = 2'b00;
     
-    for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
+    for (i = 0; i < `CACHE_WAY; i = i + 1) begin
         if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
             hit = 1'b1;
             hit_way = i[1:0];
@@ -202,8 +206,8 @@ always @(*) begin
     else if (!valid_ram[req_set_reg][3]) replace_way = 2'b11;
     else begin
         // 所有路都有效，找LRU计数器最小的
-        integer min_idx = 0;
-        for (integer i = 1; i < `CACHE_WAY; i = i + 1) begin
+        min_idx = 0;
+        for (i = 1; i < `CACHE_WAY; i = i + 1) begin
             if (lru_counter[req_set_reg][i] < lru_counter[req_set_reg][min_idx]) begin
                 min_idx = i;
             end
@@ -391,8 +395,8 @@ always @(posedge clk or posedge rst) begin
         refill_data <= `LINE_LEN'b0;
         
         // 初始化缓存
-        for (integer i = 0; i < `CACHE_SET; i = i + 1) begin
-            for (integer j = 0; j < `CACHE_WAY; j = j + 1) begin
+        for (i = 0; i < `CACHE_SET; i = i + 1) begin
+            for (j = 0; j < `CACHE_WAY; j = j + 1) begin
                 valid_ram[i][j] <= 1'b0;
                 lru_counter[i][j] <= 8'b0;
             end
@@ -407,7 +411,7 @@ always @(posedge clk or posedge rst) begin
             STATE_TAG_RD: begin
                 // 更新LRU计数器（如果命中）
                 if (hit) begin
-                    for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
+                    for (i = 0; i < `CACHE_WAY; i = i + 1) begin
                         if (i == hit_way) begin
                             lru_counter[req_set_reg][i] <= 8'hFF; // 最大优先级
                         end else if (lru_counter[req_set_reg][i] > 0) begin
@@ -445,7 +449,7 @@ always @(posedge clk or posedge rst) begin
                 
                 // 更新LRU计数器
                 lru_counter[req_set_reg][replace_way] <= 8'hFF;
-                for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
+                for (i = 0; i < `CACHE_WAY; i = i + 1) begin
                     if (i != replace_way && lru_counter[req_set_reg][i] > 0) begin
                         lru_counter[req_set_reg][i] <= lru_counter[req_set_reg][i] - 1;
                     end
