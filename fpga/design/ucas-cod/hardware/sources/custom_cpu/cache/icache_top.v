@@ -58,68 +58,126 @@ reg [3:0] state;
 reg [3:0] next_state;
 
 // ==================== 地址分解 ====================
-wire [22:0] req_tag = from_cpu_inst_req_addr[31:8];      // 24位tag
+wire [23:0] req_tag = from_cpu_inst_req_addr[31:8];      // 24位tag
 wire [2:0]  req_set = from_cpu_inst_req_addr[7:5];       // 3位组地址（8组）
 wire [4:0]  req_offset = from_cpu_inst_req_addr[4:0];    // 5位块内偏移
 
 // ==================== 寄存器存储 ====================
-reg [22:0] req_tag_reg;      // 存储请求的tag
+reg [23:0] req_tag_reg;      // 存储请求的tag
 reg [2:0]  req_set_reg;      // 存储请求的set
 reg [4:0]  req_offset_reg;   // 存储请求的offset
 
 // ==================== 缓存存储 ====================
-// Tag存储器：8组 × 4路
-wire [`TAG_LEN-1:0] tag_rd_data [0:`CACHE_WAY-1];
-reg                 tag_wen [0:`CACHE_WAY-1];
-reg  [`TAG_LEN-1:0] tag_wdata [0:`CACHE_WAY-1];
-reg  [2:0]          tag_raddr [0:`CACHE_WAY-1];
-reg  [2:0]          tag_waddr [0:`CACHE_WAY-1];
-
-// Valid位：8组 × 4路
+// Valid位和LRU计数器
 reg valid_ram [0:`CACHE_SET-1][0:`CACHE_WAY-1];
-
-// 数据存储器：8组 × 4路 × 256位
-wire [`LINE_LEN-1:0] data_rd_data [0:`CACHE_WAY-1];
-reg                  data_wen [0:`CACHE_WAY-1];
-reg  [`LINE_LEN-1:0] data_wdata [0:`CACHE_WAY-1];
-reg  [2:0]           data_raddr [0:`CACHE_WAY-1];
-reg  [2:0]           data_waddr [0:`CACHE_WAY-1];
-
-// LRU计数器
 reg [7:0] lru_counter [0:`CACHE_SET-1][0:`CACHE_WAY-1];
 
+// Tag存储器接口信号
+wire [23:0] tag_rd_data_0, tag_rd_data_1, tag_rd_data_2, tag_rd_data_3;
+reg [2:0] tag_waddr_0, tag_waddr_1, tag_waddr_2, tag_waddr_3;
+reg [2:0] tag_raddr_0, tag_raddr_1, tag_raddr_2, tag_raddr_3;
+reg tag_wen_0, tag_wen_1, tag_wen_2, tag_wen_3;
+reg [23:0] tag_wdata_0, tag_wdata_1, tag_wdata_2, tag_wdata_3;
+
+// 数据存储器接口信号
+wire [255:0] data_rd_data_0, data_rd_data_1, data_rd_data_2, data_rd_data_3;
+reg [2:0] data_waddr_0, data_waddr_1, data_waddr_2, data_waddr_3;
+reg [2:0] data_raddr_0, data_raddr_1, data_raddr_2, data_raddr_3;
+reg data_wen_0, data_wen_1, data_wen_2, data_wen_3;
+reg [255:0] data_wdata_0, data_wdata_1, data_wdata_2, data_wdata_3;
+
 // ==================== 实例化tag_array模块 ====================
-generate
-    for (genvar i = 0; i < `CACHE_WAY; i = i + 1) begin : TAG_ARRAYS
-        tag_array tag_array_inst (
-            .clk(clk),
-            .waddr(tag_waddr[i]),
-            .raddr(tag_raddr[i]),
-            .wen(tag_wen[i]),
-            .wdata(tag_wdata[i]),
-            .rdata(tag_rd_data[i])
-        );
-    end
-endgenerate
+tag_array tag_array_0 (
+    .clk(clk),
+    .waddr(tag_waddr_0),
+    .raddr(tag_raddr_0),
+    .wen(tag_wen_0),
+    .wdata(tag_wdata_0),
+    .rdata(tag_rd_data_0)
+);
+
+tag_array tag_array_1 (
+    .clk(clk),
+    .waddr(tag_waddr_1),
+    .raddr(tag_raddr_1),
+    .wen(tag_wen_1),
+    .wdata(tag_wdata_1),
+    .rdata(tag_rd_data_1)
+);
+
+tag_array tag_array_2 (
+    .clk(clk),
+    .waddr(tag_waddr_2),
+    .raddr(tag_raddr_2),
+    .wen(tag_wen_2),
+    .wdata(tag_wdata_2),
+    .rdata(tag_rd_data_2)
+);
+
+tag_array tag_array_3 (
+    .clk(clk),
+    .waddr(tag_waddr_3),
+    .raddr(tag_raddr_3),
+    .wen(tag_wen_3),
+    .wdata(tag_wdata_3),
+    .rdata(tag_rd_data_3)
+);
 
 // ==================== 实例化data_array模块 ====================
-generate
-    for (genvar i = 0; i < `CACHE_WAY; i = i + 1) begin : DATA_ARRAYS
-        data_array data_array_inst (
-            .clk(clk),
-            .waddr(data_waddr[i]),
-            .raddr(data_raddr[i]),
-            .wen(data_wen[i]),
-            .wdata(data_wdata[i]),
-            .rdata(data_rd_data[i])
-        );
-    end
-endgenerate
+data_array data_array_0 (
+    .clk(clk),
+    .waddr(data_waddr_0),
+    .raddr(data_raddr_0),
+    .wen(data_wen_0),
+    .wdata(data_wdata_0),
+    .rdata(data_rd_data_0)
+);
+
+data_array data_array_1 (
+    .clk(clk),
+    .waddr(data_waddr_1),
+    .raddr(data_raddr_1),
+    .wen(data_wen_1),
+    .wdata(data_wdata_1),
+    .rdata(data_rd_data_1)
+);
+
+data_array data_array_2 (
+    .clk(clk),
+    .waddr(data_waddr_2),
+    .raddr(data_raddr_2),
+    .wen(data_wen_2),
+    .wdata(data_wdata_2),
+    .rdata(data_rd_data_2)
+);
+
+data_array data_array_3 (
+    .clk(clk),
+    .waddr(data_waddr_3),
+    .raddr(data_raddr_3),
+    .wen(data_wen_3),
+    .wdata(data_wdata_3),
+    .rdata(data_rd_data_3)
+);
 
 // ==================== 命中判断 ====================
 reg [1:0] hit_way;          // 命中路径
 reg hit;                    // 命中标志
 reg [1:0] replace_way;      // 替换路径
+
+// 将tag读取数据组成数组便于处理
+wire [23:0] tag_rd_data_array [0:3];
+assign tag_rd_data_array[0] = tag_rd_data_0;
+assign tag_rd_data_array[1] = tag_rd_data_1;
+assign tag_rd_data_array[2] = tag_rd_data_2;
+assign tag_rd_data_array[3] = tag_rd_data_3;
+
+// 将data读取数据组成数组
+wire [255:0] data_rd_data_array [0:3];
+assign data_rd_data_array[0] = data_rd_data_0;
+assign data_rd_data_array[1] = data_rd_data_1;
+assign data_rd_data_array[2] = data_rd_data_2;
+assign data_rd_data_array[3] = data_rd_data_3;
 
 // 查找命中
 always @(*) begin
@@ -127,7 +185,7 @@ always @(*) begin
     hit_way = 2'b00;
     
     for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
-        if (valid_ram[req_set_reg][i] && (tag_rd_data[i] == req_tag_reg)) begin
+        if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
             hit = 1'b1;
             hit_way = i[1:0];
         end
@@ -155,9 +213,14 @@ always @(*) begin
 end
 
 // ==================== 数据选择 ====================
+wire [255:0] selected_data;
 wire [31:0] cache_data;
-// 根据hit_way选择对应的数据，并根据offset选择32位数据
-assign cache_data = data_rd_data[hit_way][{req_offset_reg[4:2], 5'b0} +: 32];
+
+// 根据hit_way选择对应的数据
+assign selected_data = data_rd_data_array[hit_way];
+
+// 根据offset选择32位数据
+assign cache_data = selected_data[{req_offset_reg[4:2], 5'b0} +: 32];
 
 // ==================== 状态机 ====================
 always @(posedge clk or posedge rst) begin
@@ -250,36 +313,70 @@ assign to_mem_rd_rsp_ready = (state == STATE_RECV);
 // ==================== 缓存访问控制 ====================
 always @(*) begin
     // 默认值
-    for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
-        tag_wen[i] = 1'b0;
-        tag_waddr[i] = 3'b0;
-        tag_wdata[i] = `TAG_LEN'b0;
-        tag_raddr[i] = 3'b0;
-        
-        data_wen[i] = 1'b0;
-        data_waddr[i] = 3'b0;
-        data_wdata[i] = `LINE_LEN'b0;
-        data_raddr[i] = 3'b0;
-    end
+    tag_wen_0 = 1'b0; tag_wen_1 = 1'b0; tag_wen_2 = 1'b0; tag_wen_3 = 1'b0;
+    tag_waddr_0 = 3'b0; tag_waddr_1 = 3'b0; tag_waddr_2 = 3'b0; tag_waddr_3 = 3'b0;
+    tag_wdata_0 = 24'b0; tag_wdata_1 = 24'b0; tag_wdata_2 = 24'b0; tag_wdata_3 = 24'b0;
+    tag_raddr_0 = 3'b0; tag_raddr_1 = 3'b0; tag_raddr_2 = 3'b0; tag_raddr_3 = 3'b0;
+    
+    data_wen_0 = 1'b0; data_wen_1 = 1'b0; data_wen_2 = 1'b0; data_wen_3 = 1'b0;
+    data_waddr_0 = 3'b0; data_waddr_1 = 3'b0; data_waddr_2 = 3'b0; data_waddr_3 = 3'b0;
+    data_wdata_0 = 256'b0; data_wdata_1 = 256'b0; data_wdata_2 = 256'b0; data_wdata_3 = 256'b0;
+    data_raddr_0 = 3'b0; data_raddr_1 = 3'b0; data_raddr_2 = 3'b0; data_raddr_3 = 3'b0;
     
     case (state)
         STATE_TAG_RD: begin
-            // 设置所有路的tag读取地址
-            for (integer i = 0; i < `CACHE_WAY; i = i + 1) begin
-                tag_raddr[i] = req_set_reg;
-                data_raddr[i] = req_set_reg;
-            end
+            // 设置所有路的读取地址
+            tag_raddr_0 = req_set_reg;
+            tag_raddr_1 = req_set_reg;
+            tag_raddr_2 = req_set_reg;
+            tag_raddr_3 = req_set_reg;
+            
+            data_raddr_0 = req_set_reg;
+            data_raddr_1 = req_set_reg;
+            data_raddr_2 = req_set_reg;
+            data_raddr_3 = req_set_reg;
         end
         
         STATE_REFILL: begin
             // 更新替换路的tag和数据
-            tag_wen[replace_way] = 1'b1;
-            tag_waddr[replace_way] = req_set_reg;
-            tag_wdata[replace_way] = req_tag_reg;
-            
-            data_wen[replace_way] = 1'b1;
-            data_waddr[replace_way] = req_set_reg;
-            data_wdata[replace_way] = refill_data;
+            case (replace_way)
+                2'b00: begin
+                    tag_wen_0 = 1'b1;
+                    tag_waddr_0 = req_set_reg;
+                    tag_wdata_0 = req_tag_reg;
+                    
+                    data_wen_0 = 1'b1;
+                    data_waddr_0 = req_set_reg;
+                    data_wdata_0 = refill_data;
+                end
+                2'b01: begin
+                    tag_wen_1 = 1'b1;
+                    tag_waddr_1 = req_set_reg;
+                    tag_wdata_1 = req_tag_reg;
+                    
+                    data_wen_1 = 1'b1;
+                    data_waddr_1 = req_set_reg;
+                    data_wdata_1 = refill_data;
+                end
+                2'b10: begin
+                    tag_wen_2 = 1'b1;
+                    tag_waddr_2 = req_set_reg;
+                    tag_wdata_2 = req_tag_reg;
+                    
+                    data_wen_2 = 1'b1;
+                    data_waddr_2 = req_set_reg;
+                    data_wdata_2 = refill_data;
+                end
+                2'b11: begin
+                    tag_wen_3 = 1'b1;
+                    tag_waddr_3 = req_set_reg;
+                    tag_wdata_3 = req_tag_reg;
+                    
+                    data_wen_3 = 1'b1;
+                    data_waddr_3 = req_set_reg;
+                    data_wdata_3 = refill_data;
+                end
+            endcase
         end
     endcase
 end
