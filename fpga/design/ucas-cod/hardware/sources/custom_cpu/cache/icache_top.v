@@ -189,7 +189,7 @@ always @(*) begin
     hit_way = 2'b00;
     
     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-        if (valid_ram[req_set][i] && (tag_rd_data_array[i] == req_tag)) begin
+        if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
             hit = 1'b1;
             hit_way = i[1:0];
         end
@@ -199,6 +199,7 @@ end
 // 替换策略：LRU（使用计数器，值最小的替换）
 always @(*) begin
     replace_way = 2'b00;
+    min_idx = 0;
     
     if (!valid_ram[req_set_reg][0]) replace_way = 2'b00;
     else if (!valid_ram[req_set_reg][1]) replace_way = 2'b01;
@@ -306,8 +307,8 @@ end
 
 // ==================== 控制信号 ====================
 assign to_cpu_inst_req_ready = (state == STATE_WAIT);
-assign to_cpu_cache_rsp_valid = (state == STATE_RESP);
-assign to_cpu_cache_rsp_data = cache_data;
+assign to_cpu_cache_rsp_valid = (state == STATE_RESP );
+assign to_cpu_cache_rsp_data =  cache_data ;
 
 assign to_mem_rd_req_valid = (state == STATE_MEM_RD);
 assign to_mem_rd_req_addr = {req_tag_reg, req_set_reg, 5'b00000};
@@ -316,17 +317,7 @@ assign to_mem_rd_rsp_ready = (state == STATE_RECV);
 
 // ==================== 缓存访问控制 ====================
 always @(*) begin
-    // 默认值
-    tag_wen_0 = 1'b0; tag_wen_1 = 1'b0; tag_wen_2 = 1'b0; tag_wen_3 = 1'b0;
-    tag_waddr_0 = 3'b0; tag_waddr_1 = 3'b0; tag_waddr_2 = 3'b0; tag_waddr_3 = 3'b0;
-    tag_wdata_0 = 24'b0; tag_wdata_1 = 24'b0; tag_wdata_2 = 24'b0; tag_wdata_3 = 24'b0;
-    tag_raddr_0 = 3'b0; tag_raddr_1 = 3'b0; tag_raddr_2 = 3'b0; tag_raddr_3 = 3'b0;
-    
-    data_wen_0 = 1'b0; data_wen_1 = 1'b0; data_wen_2 = 1'b0; data_wen_3 = 1'b0;
-    data_waddr_0 = 3'b0; data_waddr_1 = 3'b0; data_waddr_2 = 3'b0; data_waddr_3 = 3'b0;
-    data_wdata_0 = 256'b0; data_wdata_1 = 256'b0; data_wdata_2 = 256'b0; data_wdata_3 = 256'b0;
-    data_raddr_0 = 3'b0; data_raddr_1 = 3'b0; data_raddr_2 = 3'b0; data_raddr_3 = 3'b0;
-    
+ 
     case (state)
         STATE_TAG_RD: begin
             // 设置所有路的读取地址
@@ -380,7 +371,11 @@ always @(*) begin
                     data_waddr_3 = req_set_reg;
                     data_wdata_3 = refill_data;
                 end
+                default:begin
+                end
             endcase
+        end
+        default:begin
         end
     endcase
 end
@@ -412,7 +407,7 @@ always @(posedge clk or posedge rst) begin
                 // 更新LRU计数器（如果命中）
                 if (hit) begin
                     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-                        if (i == hit_way) begin
+                        if (i[1:0] == hit_way) begin
                             lru_counter[req_set_reg][i] <= 8'hFF; // 最大优先级
                         end else if (lru_counter[req_set_reg][i] > 0) begin
                             lru_counter[req_set_reg][i] <= lru_counter[req_set_reg][i] - 1;
@@ -450,10 +445,13 @@ always @(posedge clk or posedge rst) begin
                 // 更新LRU计数器
                 lru_counter[req_set_reg][replace_way] <= 8'hFF;
                 for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-                    if (i != replace_way && lru_counter[req_set_reg][i] > 0) begin
+                    if (i[1:0] != replace_way && lru_counter[req_set_reg][i] > 0) begin
                         lru_counter[req_set_reg][i] <= lru_counter[req_set_reg][i] - 1;
                     end
                 end
+            end
+
+            default:begin
             end
         endcase
     end
