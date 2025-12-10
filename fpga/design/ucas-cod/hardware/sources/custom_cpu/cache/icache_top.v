@@ -310,7 +310,7 @@ assign to_cpu_cache_rsp_valid = (state == STATE_RESP);
 assign to_cpu_cache_rsp_data = cache_data;
 
 assign to_mem_rd_req_valid = (state == STATE_MEM_RD);
-assign to_mem_rd_req_addr = {from_cpu_inst_req_addr[31:5], 5'b00000}; // 32字节对齐
+assign to_mem_rd_req_addr = {req_tag_reg, req_set_reg, 5'b00000};
 
 assign to_mem_rd_rsp_ready = (state == STATE_RECV);
 
