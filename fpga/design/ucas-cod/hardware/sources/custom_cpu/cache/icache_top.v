@@ -230,7 +230,7 @@ assign cache_data = selected_data[{req_offset_reg[4:2], 5'b0} +: 32];
 always @(posedge clk or posedge rst) begin
     if (rst) begin
         state <= STATE_WAIT;
-	req_tag_reg <= 23'b0;
+	    req_tag_reg <= 24'b0;
         req_set_reg <= 3'b0;
         req_offset_reg <= 5'b0;
     end else begin
