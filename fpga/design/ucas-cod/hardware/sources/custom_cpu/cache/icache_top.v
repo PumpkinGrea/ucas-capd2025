@@ -189,7 +189,7 @@ always @(*) begin
     hit_way = 2'b00;
     
     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-        if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
+        if (valid_ram[req_set][i] && (tag_rd_data_array[i] == req_tag)) begin
             hit = 1'b1;
             hit_way = i[1:0];
         end
@@ -460,4 +460,3 @@ always @(posedge clk or posedge rst) begin
 end
 
 endmodule
-
