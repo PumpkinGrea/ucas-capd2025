@@ -84,20 +84,23 @@ module dcache_top (
 );
 
   //TODO: Please add your D-Cache code here
-/// ==================== 状态定义 ====================
+// ==================== 状态定义 ====================
 localparam STATE_IDLE        = 4'd0;   // 空闲状态，等待CPU请求
-localparam STATE_TAG_RD      = 4'd1;   // 读取标记，进行命中判断
-localparam STATE_HIT_CHECK   = 4'd2;   // 命中检查完成
-localparam STATE_CACHE_RD    = 4'd3;   // 读命中，从缓存读取数据
-localparam STATE_CACHE_WR    = 4'd4;   // 写命中，写入缓存
+localparam STATE_TAG_RD      = 4'd1;   // 读取标记
+localparam STATE_HIT_CHECK   = 4'd2;   // 命中检查
+localparam STATE_CACHE_RD    = 4'd3;   // 缓存读命中
+localparam STATE_CACHE_WR    = 4'd4;   // 缓存写命中
 localparam STATE_RESP        = 4'd5;   // 响应CPU
-localparam STATE_DIRTY_CHECK = 4'd6;   // 未命中时检查替换块是否为脏
-localparam STATE_WB_REQ      = 4'd7;   // 脏块写回请求
-localparam STATE_WB_DATA     = 4'd8;   // 脏块写回数据传输
-localparam STATE_MEM_RD_REQ  = 4'd9;   // 内存读请求（缓存行或IO读）
-localparam STATE_MEM_RD_DATA = 4'd10;  // 接收内存读数据
+localparam STATE_DIRTY_CHECK = 4'd6;   // 检查脏块
+localparam STATE_WB_REQ      = 4'd7;   // 写回请求
+localparam STATE_WB_DATA     = 4'd8;   // 写回数据传输
+localparam STATE_MEM_RD_REQ  = 4'd9;   // 内存读请求
+localparam STATE_MEM_RD_DATA = 4'd10;  // 内存读数据
 localparam STATE_REFILL      = 4'd11;  // 重填缓存
-localparam STATE_IO_WR       = 4'd12;  // IO写请求
+localparam STATE_IO_RD_REQ   = 4'd12;  // IO读请求
+localparam STATE_IO_RD_DATA  = 4'd13;  // IO读数据
+localparam STATE_IO_WR_REQ   = 4'd14;  // IO写请求
+localparam STATE_IO_WR_DATA  = 4'd15;  // IO写数据
 
 // ==================== 状态寄存器 ====================
 reg [3:0] state, next_state;
@@ -122,10 +125,8 @@ wire is_non_cacheable;
 assign is_non_cacheable = (from_cpu_mem_req_addr < 32'h0000_0020) ||  // 0x00-0x1F
                           (from_cpu_mem_req_addr >= 32'h4000_0000);   // ≥0x4000_0000
 
-wire is_io_addr = (from_cpu_mem_req_addr >= 32'h4000_0000);
-
-// ==================== 循环变量声明（移出always块）====================
-integer i, j, k, m;  // 循环变量，在模块级别声明
+// ==================== 循环变量声明 ====================
+integer i, j;
 
 // ==================== 缓存存储结构 ====================
 // Valid位、Dirty位和LRU计数器
@@ -243,7 +244,6 @@ always @(*) begin
     hit = 1'b0;
     hit_way = 2'b00;
     
-    i = 0;  // 使用预声明的循环变量
     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
         if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
             hit = 1'b1;
@@ -257,7 +257,6 @@ reg [1:0] replace_way;      // 替换路径
 reg replace_dirty;          // 替换块是否为脏
 reg [23:0] replace_tag;     // 被替换块的tag
 reg found_invalid;          // 是否找到无效块
-integer min_idx;            // 最小LRU索引
 
 // LRU替换策略：优先替换无效块，否则替换LRU计数器最小的
 always @(*) begin
@@ -265,29 +264,29 @@ always @(*) begin
     replace_dirty = 1'b0;
     replace_tag = 24'b0;
     found_invalid = 1'b0;
-    min_idx = 0;
     
     // 首先查找无效块
-    i = 0;
     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
         if (!valid_ram[req_set_reg][i]) begin
             replace_way = i[1:0];
             replace_dirty = dirty_ram[req_set_reg][i];
             replace_tag = tag_rd_data_array[i];
             found_invalid = 1'b1;
+            // 跳出循环，找到第一个无效块即可
+            i = `CACHE_WAY; // 结束循环
         end
     end
     
     // 如果没有无效块，找LRU计数器最小的
     if (!found_invalid) begin
+        integer min_idx;
         min_idx = 0;
-        i = 0;
         for (i = 1; i < `CACHE_WAY; i = i + 1) begin
             if (lru_counter[req_set_reg][i] < lru_counter[req_set_reg][min_idx]) begin
                 min_idx = i;
             end
         end
-        replace_way = min_idx[1:0];
+        replace_way = min_idx;
         replace_dirty = dirty_ram[req_set_reg][min_idx];
         replace_tag = tag_rd_data_array[min_idx];
     end
@@ -302,6 +301,7 @@ assign selected_data = data_rd_data_array[hit_way];
 
 // 根据offset选择32位数据
 always @(*) begin
+    cache_data = 32'b0;
     case (req_offset_reg[4:2])
         3'b000: cache_data = selected_data[31:0];
         3'b001: cache_data = selected_data[63:32];
@@ -311,22 +311,65 @@ always @(*) begin
         3'b101: cache_data = selected_data[191:160];
         3'b110: cache_data = selected_data[223:192];
         3'b111: cache_data = selected_data[255:224];
-        default: cache_data = 32'b0;
     endcase
 end
 
 // ==================== 数据合并逻辑 ====================
 // 用于写命中时更新缓存行
 reg [255:0] merged_data;
-integer word_offset;
 always @(*) begin
     merged_data = selected_data;
-    word_offset = {req_offset_reg[4:2], 2'b00} * 8; // 每个字32位，计算位偏移
-    
-    if (req_wstrb_reg[0]) merged_data[word_offset +: 8] = req_wdata_reg[7:0];
-    if (req_wstrb_reg[1]) merged_data[word_offset+8 +: 8] = req_wdata_reg[15:8];
-    if (req_wstrb_reg[2]) merged_data[word_offset+16 +: 8] = req_wdata_reg[23:16];
-    if (req_wstrb_reg[3]) merged_data[word_offset+24 +: 8] = req_wdata_reg[31:24];
+    // 根据offset和wstrb合并数据
+    case (req_offset_reg[4:2])
+        3'b000: begin
+            if (req_wstrb_reg[0]) merged_data[7:0]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[15:8]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[23:16] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[31:24] = req_wdata_reg[31:24];
+        end
+        3'b001: begin
+            if (req_wstrb_reg[0]) merged_data[39:32]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[47:40]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[55:48] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[63:56] = req_wdata_reg[31:24];
+        end
+        3'b010: begin
+            if (req_wstrb_reg[0]) merged_data[71:64]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[79:72]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[87:80] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[95:88] = req_wdata_reg[31:24];
+        end
+        3'b011: begin
+            if (req_wstrb_reg[0]) merged_data[103:96]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[111:104]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[119:112] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[127:120] = req_wdata_reg[31:24];
+        end
+        3'b100: begin
+            if (req_wstrb_reg[0]) merged_data[135:128]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[143:136]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[151:144] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[159:152] = req_wdata_reg[31:24];
+        end
+        3'b101: begin
+            if (req_wstrb_reg[0]) merged_data[167:160]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[175:168]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[183:176] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[191:184] = req_wdata_reg[31:24];
+        end
+        3'b110: begin
+            if (req_wstrb_reg[0]) merged_data[199:192]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[207:200]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[215:208] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[223:216] = req_wdata_reg[31:24];
+        end
+        3'b111: begin
+            if (req_wstrb_reg[0]) merged_data[231:224]   = req_wdata_reg[7:0];
+            if (req_wstrb_reg[1]) merged_data[239:232]  = req_wdata_reg[15:8];
+            if (req_wstrb_reg[2]) merged_data[247:240] = req_wdata_reg[23:16];
+            if (req_wstrb_reg[3]) merged_data[255:248] = req_wdata_reg[31:24];
+        end
+    endcase
 end
 
 // ==================== 状态机 ====================
@@ -364,16 +407,15 @@ always @(*) begin
             if (from_cpu_mem_req_valid) begin
                 // 判断是否为不可缓存地址
                 if (is_non_cacheable) begin
-                    // 不可缓存地址直接旁路
                     if (from_cpu_mem_req == 1'b0) begin
                         // IO读
-                        next_state = STATE_MEM_RD_REQ;
+                        next_state = STATE_IO_RD_REQ;
                     end else begin
                         // IO写
-                        next_state = STATE_IO_WR;
+                        next_state = STATE_IO_WR_REQ;
                     end
                 end else begin
-                    // 可缓存地址，读取tag
+                    // 可缓存地址
                     next_state = STATE_TAG_RD;
                 end
             end
@@ -401,13 +443,11 @@ always @(*) begin
         end
         
         STATE_CACHE_RD: begin
-            // 读取缓存数据完成
             next_state = STATE_RESP;
         end
         
         STATE_CACHE_WR: begin
-            // 写入缓存完成
-            next_state = STATE_RESP;
+            next_state = STATE_IDLE;
         end
         
         STATE_RESP: begin
@@ -417,58 +457,77 @@ always @(*) begin
         end
         
         STATE_DIRTY_CHECK: begin
-            // 检查替换块是否为脏
             if (replace_dirty) begin
-                // 脏块需要写回
                 next_state = STATE_WB_REQ;
             end else begin
-                // 直接读取新数据
-                next_state = STATE_MEM_RD_REQ;
+                // 直接读取内存
+                if (req_type_reg == 1'b0) begin
+                    // 读缺失
+                    next_state = STATE_MEM_RD_REQ;
+                end else begin
+                    // 写缺失（write-allocate）
+                    next_state = STATE_MEM_RD_REQ;
+                end
             end
         end
         
         STATE_WB_REQ: begin
-            // 发送写回请求
             if (from_mem_wr_req_ready) begin
                 next_state = STATE_WB_DATA;
             end
         end
         
         STATE_WB_DATA: begin
-            // 传输写回数据
-            if (to_mem_wr_data_last && from_mem_wr_data_ready) begin
-                next_state = STATE_MEM_RD_REQ;
+            if (write_back_done) begin
+                // 写回完成后读取内存
+                if (req_type_reg == 1'b0) begin
+                    next_state = STATE_MEM_RD_REQ;
+                end else begin
+                    next_state = STATE_MEM_RD_REQ;
+                end
             end
         end
         
         STATE_MEM_RD_REQ: begin
-            // 发送内存读请求
             if (from_mem_rd_req_ready) begin
                 next_state = STATE_MEM_RD_DATA;
             end
         end
         
         STATE_MEM_RD_DATA: begin
-            // 接收内存数据
-            if (from_mem_rd_rsp_valid) begin
-                if (is_non_cacheable) begin
-                    // IO读，单拍数据
-                    next_state = STATE_RESP;
-                end else if (from_mem_rd_rsp_last) begin
-                    // 缓存行读，最后一拍
-                    next_state = STATE_REFILL;
-                end
+            if (mem_rd_data_done) begin
+                next_state = STATE_REFILL;
             end
         end
         
         STATE_REFILL: begin
-            // 重填缓存
-            next_state = STATE_RESP;
+            if (req_type_reg == 1'b0) begin
+                next_state = STATE_RESP;  // 读缺失需要响应
+            end else begin
+                next_state = STATE_IDLE;  // 写缺失直接完成
+            end
         end
         
-        STATE_IO_WR: begin
-            // 发送IO写请求
+        STATE_IO_RD_REQ: begin
+            if (from_mem_rd_req_ready) begin
+                next_state = STATE_IO_RD_DATA;
+            end
+        end
+        
+        STATE_IO_RD_DATA: begin
+            if (from_mem_rd_rsp_valid) begin
+                next_state = STATE_RESP;
+            end
+        end
+        
+        STATE_IO_WR_REQ: begin
             if (from_mem_wr_req_ready) begin
+                next_state = STATE_IO_WR_DATA;
+            end
+        end
+        
+        STATE_IO_WR_DATA: begin
+            if (from_mem_wr_data_ready) begin
                 next_state = STATE_RESP;
             end
         end
@@ -488,95 +547,109 @@ reg [31:0] io_read_data_reg;
 assign to_cpu_cache_rsp_data = (is_non_cacheable && state == STATE_RESP) ? io_read_data_reg : cache_data;
 
 // 内存读接口
-assign to_mem_rd_req_valid = (state == STATE_MEM_RD_REQ);
-assign to_mem_rd_req_addr = (is_non_cacheable) ? req_addr_reg : 
+assign to_mem_rd_req_valid = (state == STATE_MEM_RD_REQ) || (state == STATE_IO_RD_REQ);
+assign to_mem_rd_req_addr = (state == STATE_IO_RD_REQ) ? req_addr_reg : 
                            {req_tag_reg, req_set_reg, 5'b00000};
-assign to_mem_rd_req_len = (is_non_cacheable) ? 8'd0 : 8'd7; // IO读:1拍, 缓存行:8拍
-assign to_mem_rd_rsp_ready = (state == STATE_MEM_RD_DATA);
+assign to_mem_rd_req_len = (state == STATE_IO_RD_REQ) ? 8'd0 : 8'd7; // IO读:1拍, 缓存行:8拍
+assign to_mem_rd_rsp_ready = (state == STATE_MEM_RD_DATA) || (state == STATE_IO_RD_DATA);
 
-// 内存写接口（用于脏块写回和IO写）
-reg [2:0] wb_counter;
-reg [255:0] wb_data;
-reg wb_active;
-
-assign to_mem_wr_req_valid = (state == STATE_WB_REQ) || (state == STATE_IO_WR);
+// 内存写接口
+assign to_mem_wr_req_valid = (state == STATE_WB_REQ) || (state == STATE_IO_WR_REQ);
 assign to_mem_wr_req_addr = (state == STATE_WB_REQ) ? 
                            {replace_tag, req_set_reg, 5'b00000} : 
                            req_addr_reg;
 assign to_mem_wr_req_len = (state == STATE_WB_REQ) ? 8'd7 : 8'd0;
 
-assign to_mem_wr_data_valid = (state == STATE_WB_DATA) || (state == STATE_IO_WR);
+// 写数据接口控制
+reg [2:0] wb_counter;
+reg write_back_done;
+reg mem_rd_data_done;
+reg [2:0] rd_burst_counter;
+reg [255:0] refill_data_reg;
+reg [255:0] write_back_data;
+
+assign to_mem_wr_data_valid = (state == STATE_WB_DATA) || (state == STATE_IO_WR_DATA);
 assign to_mem_wr_data_last = (state == STATE_WB_DATA) ? (wb_counter == 3'd7) : 1'b1;
 assign to_mem_wr_data_strb = (state == STATE_WB_DATA) ? 4'b1111 : req_wstrb_reg;
 
 // 写回数据选择
 reg [31:0] wb_mux_data;
 always @(*) begin
-    case (wb_counter)
-        3'd0: wb_mux_data = wb_data[31:0];
-        3'd1: wb_mux_data = wb_data[63:32];
-        3'd2: wb_mux_data = wb_data[95:64];
-        3'd3: wb_mux_data = wb_data[127:96];
-        3'd4: wb_mux_data = wb_data[159:128];
-        3'd5: wb_mux_data = wb_data[191:160];
-        3'd6: wb_mux_data = wb_data[223:192];
-        3'd7: wb_mux_data = wb_data[255:224];
-        default: wb_mux_data = wb_data[31:0];
-    endcase
+    wb_mux_data = 32'b0;
+    if (state == STATE_WB_DATA) begin
+        case (wb_counter)
+            3'd0: wb_mux_data = write_back_data[31:0];
+            3'd1: wb_mux_data = write_back_data[63:32];
+            3'd2: wb_mux_data = write_back_data[95:64];
+            3'd3: wb_mux_data = write_back_data[127:96];
+            3'd4: wb_mux_data = write_back_data[159:128];
+            3'd5: wb_mux_data = write_back_data[191:160];
+            3'd6: wb_mux_data = write_back_data[223:192];
+            3'd7: wb_mux_data = write_back_data[255:224];
+        endcase
+    end
 end
 
 assign to_mem_wr_data = (state == STATE_WB_DATA) ? wb_mux_data : req_wdata_reg;
 
 // ==================== 缓存访问控制 ====================
-reg [255:0] final_refill_data;
+reg [255:0] final_refill_data; // 最终重填数据（可能合并了写数据）
 
 always @(*) begin
-    // 默认值
-    tag_raddr_0 = 3'b0;
-    tag_raddr_1 = 3'b0;
-    tag_raddr_2 = 3'b0;
-    tag_raddr_3 = 3'b0;
-    data_raddr_0 = 3'b0;
-    data_raddr_1 = 3'b0;
-    data_raddr_2 = 3'b0;
-    data_raddr_3 = 3'b0;
-    
-    tag_wen_0 = 1'b0;
-    tag_wen_1 = 1'b0;
-    tag_wen_2 = 1'b0;
-    tag_wen_3 = 1'b0;
-    data_wen_0 = 1'b0;
-    data_wen_1 = 1'b0;
-    data_wen_2 = 1'b0;
-    data_wen_3 = 1'b0;
-    
-    tag_waddr_0 = 3'b0;
-    tag_waddr_1 = 3'b0;
-    tag_waddr_2 = 3'b0;
-    tag_waddr_3 = 3'b0;
-    data_waddr_0 = 3'b0;
-    data_waddr_1 = 3'b0;
-    data_waddr_2 = 3'b0;
-    data_waddr_3 = 3'b0;
-    
-    tag_wdata_0 = 24'b0;
-    tag_wdata_1 = 24'b0;
-    tag_wdata_2 = 24'b0;
-    tag_wdata_3 = 24'b0;
-    data_wdata_0 = 256'b0;
-    data_wdata_1 = 256'b0;
-    data_wdata_2 = 256'b0;
-    data_wdata_3 = 256'b0;
-    
-    // 写缺失时的数据合并
+    // 计算写缺失时的数据合并
     final_refill_data = refill_data_reg;
-    word_offset = {req_offset_reg[4:2], 2'b00} * 8;
-    if (req_type_reg == 1'b1) begin
+    if (req_type_reg == 1'b1 && state == STATE_REFILL) begin
         // 写缺失：合并内存数据和写数据
-        if (req_wstrb_reg[0]) final_refill_data[word_offset +: 8] = req_wdata_reg[7:0];
-        if (req_wstrb_reg[1]) final_refill_data[word_offset+8 +: 8] = req_wdata_reg[15:8];
-        if (req_wstrb_reg[2]) final_refill_data[word_offset+16 +: 8] = req_wdata_reg[23:16];
-        if (req_wstrb_reg[3]) final_refill_data[word_offset+24 +: 8] = req_wdata_reg[31:24];
+        case (req_offset_reg[4:2])
+            3'b000: begin
+                if (req_wstrb_reg[0]) final_refill_data[7:0]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[15:8]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[23:16] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[31:24] = req_wdata_reg[31:24];
+            end
+            3'b001: begin
+                if (req_wstrb_reg[0]) final_refill_data[39:32]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[47:40]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[55:48] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[63:56] = req_wdata_reg[31:24];
+            end
+            3'b010: begin
+                if (req_wstrb_reg[0]) final_refill_data[71:64]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[79:72]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[87:80] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[95:88] = req_wdata_reg[31:24];
+            end
+            3'b011: begin
+                if (req_wstrb_reg[0]) final_refill_data[103:96]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[111:104]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[119:112] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[127:120] = req_wdata_reg[31:24];
+            end
+            3'b100: begin
+                if (req_wstrb_reg[0]) final_refill_data[135:128]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[143:136]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[151:144] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[159:152] = req_wdata_reg[31:24];
+            end
+            3'b101: begin
+                if (req_wstrb_reg[0]) final_refill_data[167:160]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[175:168]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[183:176] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[191:184] = req_wdata_reg[31:24];
+            end
+            3'b110: begin
+                if (req_wstrb_reg[0]) final_refill_data[199:192]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[207:200]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[215:208] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[223:216] = req_wdata_reg[31:24];
+            end
+            3'b111: begin
+                if (req_wstrb_reg[0]) final_refill_data[231:224]   = req_wdata_reg[7:0];
+                if (req_wstrb_reg[1]) final_refill_data[239:232]  = req_wdata_reg[15:8];
+                if (req_wstrb_reg[2]) final_refill_data[247:240] = req_wdata_reg[23:16];
+                if (req_wstrb_reg[3]) final_refill_data[255:248] = req_wdata_reg[31:24];
+            end
+        endcase
     end
     
     case (state)
@@ -664,21 +737,17 @@ always @(*) begin
 end
 
 // ==================== 数据接收和缓存更新 ====================
-reg [2:0] burst_counter;
-reg [255:0] refill_data_reg;
-
 always @(posedge clk or posedge rst) begin
     if (rst) begin
-        burst_counter <= 3'b000;
+        rd_burst_counter <= 3'b000;
         refill_data_reg <= `LINE_LEN'b0;
         io_read_data_reg <= 32'b0;
         wb_counter <= 3'b000;
-        wb_data <= `LINE_LEN'b0;
-        wb_active <= 1'b0;
+        write_back_data <= `LINE_LEN'b0;
+        write_back_done <= 1'b0;
+        mem_rd_data_done <= 1'b0;
         
         // 初始化缓存
-        i = 0;
-        j = 0;
         for (i = 0; i < `CACHE_SET; i = i + 1) begin
             for (j = 0; j < `CACHE_WAY; j = j + 1) begin
                 valid_ram[i][j] <= 1'b0;
@@ -687,17 +756,57 @@ always @(posedge clk or posedge rst) begin
             end
         end
     end else begin
-        case (state)
-            STATE_IDLE: begin
-                burst_counter <= 3'b000;
-                wb_counter <= 3'b000;
-                wb_active <= 1'b0;
+        // 写回数据传输控制
+        if (state == STATE_WB_DATA) begin
+            if (from_mem_wr_data_ready) begin
+                if (wb_counter == 3'd7) begin
+                    wb_counter <= 3'b000;
+                    write_back_done <= 1'b1;
+                end else begin
+                    wb_counter <= wb_counter + 1;
+                    write_back_done <= 1'b0;
+                end
             end
-            
+        end else begin
+            write_back_done <= 1'b0;
+        end
+        
+        // 内存读数据接收控制
+        if (state == STATE_MEM_RD_DATA) begin
+            if (from_mem_rd_rsp_valid && to_mem_rd_rsp_ready) begin
+                // 接收数据
+                case (rd_burst_counter)
+                    3'b000: refill_data_reg[31:0] <= from_mem_rd_rsp_data;
+                    3'b001: refill_data_reg[63:32] <= from_mem_rd_rsp_data;
+                    3'b010: refill_data_reg[95:64] <= from_mem_rd_rsp_data;
+                    3'b011: refill_data_reg[127:96] <= from_mem_rd_rsp_data;
+                    3'b100: refill_data_reg[159:128] <= from_mem_rd_rsp_data;
+                    3'b101: refill_data_reg[191:160] <= from_mem_rd_rsp_data;
+                    3'b110: refill_data_reg[223:192] <= from_mem_rd_rsp_data;
+                    3'b111: refill_data_reg[255:224] <= from_mem_rd_rsp_data;
+                endcase
+                
+                if (from_mem_rd_rsp_last) begin
+                    rd_burst_counter <= 3'b000;
+                    mem_rd_data_done <= 1'b1;
+                end else begin
+                    rd_burst_counter <= rd_burst_counter + 1;
+                    mem_rd_data_done <= 1'b0;
+                end
+            end
+        end else if (state == STATE_IO_RD_DATA) begin
+            if (from_mem_rd_rsp_valid && to_mem_rd_rsp_ready) begin
+                io_read_data_reg <= from_mem_rd_rsp_data;
+            end
+        end else begin
+            mem_rd_data_done <= 1'b0;
+        end
+        
+        // LRU计数器更新和脏位更新
+        case (state)
             STATE_HIT_CHECK: begin
                 // 更新LRU计数器（如果命中）
                 if (hit) begin
-                    i = 0;
                     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
                         if (i[1:0] == hit_way) begin
                             lru_counter[req_set_reg][i] <= 8'hFF; // 最大优先级
@@ -716,47 +825,7 @@ always @(posedge clk or posedge rst) begin
             STATE_DIRTY_CHECK: begin
                 // 保存被替换块的数据用于写回
                 if (replace_dirty) begin
-                    wb_data <= data_rd_data_array[replace_way];
-                    wb_active <= 1'b1;
-                end
-            end
-            
-            STATE_WB_DATA: begin
-                // 写回数据传输
-                if (from_mem_wr_data_ready && wb_active) begin
-                    if (wb_counter == 3'd7) begin
-                        wb_counter <= 3'b000;
-                        wb_active <= 1'b0;
-                    end else begin
-                        wb_counter <= wb_counter + 1;
-                    end
-                end
-            end
-            
-            STATE_MEM_RD_DATA: begin
-                if (from_mem_rd_rsp_valid) begin
-                    if (is_non_cacheable) begin
-                        // IO读，只接收一拍数据
-                        io_read_data_reg <= from_mem_rd_rsp_data;
-                    end else begin
-                        // 缓存行读，接收8拍数据
-                        case (burst_counter)
-                            3'b000: refill_data_reg[31:0] <= from_mem_rd_rsp_data;
-                            3'b001: refill_data_reg[63:32] <= from_mem_rd_rsp_data;
-                            3'b010: refill_data_reg[95:64] <= from_mem_rd_rsp_data;
-                            3'b011: refill_data_reg[127:96] <= from_mem_rd_rsp_data;
-                            3'b100: refill_data_reg[159:128] <= from_mem_rd_rsp_data;
-                            3'b101: refill_data_reg[191:160] <= from_mem_rd_rsp_data;
-                            3'b110: refill_data_reg[223:192] <= from_mem_rd_rsp_data;
-                            3'b111: refill_data_reg[255:224] <= from_mem_rd_rsp_data;
-                        endcase
-                        
-                        if (from_mem_rd_rsp_last) begin
-                            burst_counter <= 3'b000;
-                        end else begin
-                            burst_counter <= burst_counter + 1;
-                        end
-                    end
+                    write_back_data <= data_rd_data_array[replace_way];
                 end
             end
             
@@ -775,7 +844,6 @@ always @(posedge clk or posedge rst) begin
                 
                 // 更新LRU计数器
                 lru_counter[req_set_reg][replace_way] <= 8'hFF;
-                i = 0;
                 for (i = 0; i < `CACHE_WAY; i = i + 1) begin
                     if (i[1:0] != replace_way && lru_counter[req_set_reg][i] > 0) begin
                         lru_counter[req_set_reg][i] <= lru_counter[req_set_reg][i] - 1;
@@ -789,6 +857,9 @@ always @(posedge clk or posedge rst) begin
         endcase
     end
 end
+
+// ==================== 调试代码 ====================
+
 
 endmodule
 
