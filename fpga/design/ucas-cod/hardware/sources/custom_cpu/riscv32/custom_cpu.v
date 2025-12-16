@@ -417,6 +417,8 @@ end
     // 指令退役信息
     assign inst_retire = {RF_wen, RF_waddr, RF_wdata, pc_reg};
 
+//test
+
 endmodule
 
 // ==================== 控制单元 ====================
