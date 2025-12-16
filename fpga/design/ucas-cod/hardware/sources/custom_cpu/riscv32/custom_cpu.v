@@ -367,7 +367,7 @@ always @(posedge clk or posedge rst) begin
                 end else begin
                     alu_result_reg <= alu_result;
                 end
-		// PC更新：对于B型指令，在执行阶段更新PC
+		        // PC更新：对于B型指令，在执行阶段更新PC
                 if (opcode == 7'b1100011) begin
                     pc_reg <= next_pc;
                 end
