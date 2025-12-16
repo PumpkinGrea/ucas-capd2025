@@ -261,34 +261,71 @@ reg found_invalid;          // 是否找到无效块
 
 // LRU替换策略：优先替换无效块，否则替换LRU计数器最小的
 always @(*) begin
+    // 初始化
     replace_way = 2'b00;
     replace_dirty = 1'b0;
     replace_tag = 24'b0;
     found_invalid = 1'b0;
     
-    // 首先查找无效块
-    for (i = 0; i < `CACHE_WAY; i = i + 1) begin
-        if (!valid_ram[req_set_reg][i]) begin
-            replace_way = i[1:0];
-            replace_dirty = dirty_ram[req_set_reg][i];
-            replace_tag = tag_rd_data_array[i];
-            found_invalid = 1'b1;
-            // 跳出循环，找到第一个无效块即可
-            i = `CACHE_WAY; // 结束循环
-        end
+    // 查找无效块 - 使用优先级编码
+    found_invalid = 1'b0;
+    if (!valid_ram[req_set_reg][0]) begin
+        replace_way = 2'b00;
+        replace_dirty = dirty_ram[req_set_reg][0];
+        replace_tag = tag_rd_data_array[0];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][1]) begin
+        replace_way = 2'b01;
+        replace_dirty = dirty_ram[req_set_reg][1];
+        replace_tag = tag_rd_data_array[1];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][2]) begin
+        replace_way = 2'b10;
+        replace_dirty = dirty_ram[req_set_reg][2];
+        replace_tag = tag_rd_data_array[2];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][3]) begin
+        replace_way = 2'b11;
+        replace_dirty = dirty_ram[req_set_reg][3];
+        replace_tag = tag_rd_data_array[3];
+        found_invalid = 1'b1;
     end
     
     // 如果没有无效块，找LRU计数器最小的
     if (!found_invalid) begin
-        min_idx = 0;
-        for (i = 1; i < `CACHE_WAY; i = i + 1) begin
-            if (lru_counter[req_set_reg][i] < lru_counter[req_set_reg][min_idx]) begin
-                min_idx = i;
+        // 比较四个way的LRU计数器
+        if (lru_counter[req_set_reg][1] < lru_counter[req_set_reg][0]) begin
+            if (lru_counter[req_set_reg][2] < lru_counter[req_set_reg][1]) begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][2]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b10; // way2最小
+                end
+            end else begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][1]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b01; // way1最小
+                end
+            end
+        end else begin
+            if (lru_counter[req_set_reg][2] < lru_counter[req_set_reg][0]) begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][2]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b10; // way2最小
+                end
+            end else begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][0]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b00; // way0最小
+                end
             end
         end
-        replace_way = min_idx;
-        replace_dirty = dirty_ram[req_set_reg][min_idx];
-        replace_tag = tag_rd_data_array[min_idx];
+        
+        replace_dirty = dirty_ram[req_set_reg][replace_way];
+        replace_tag = tag_rd_data_array[replace_way];
     end
 end
 
