@@ -127,6 +127,7 @@ assign is_non_cacheable = (from_cpu_mem_req_addr < 32'h0000_0020) ||  // 0x00-0x
 
 // ==================== 循环变量声明 ====================
 integer i, j;
+integer min_idx;
 
 // ==================== 缓存存储结构 ====================
 // Valid位、Dirty位和LRU计数器
@@ -279,7 +280,6 @@ always @(*) begin
     
     // 如果没有无效块，找LRU计数器最小的
     if (!found_invalid) begin
-        integer min_idx;
         min_idx = 0;
         for (i = 1; i < `CACHE_WAY; i = i + 1) begin
             if (lru_counter[req_set_reg][i] < lru_counter[req_set_reg][min_idx]) begin
