@@ -565,7 +565,7 @@ always @(*) begin
         
         STATE_IO_WR_DATA: begin
             if (from_mem_wr_data_ready) begin
-                next_state = STATE_RESP;
+                next_state = STATE_IDLE;
             end
         end
         
