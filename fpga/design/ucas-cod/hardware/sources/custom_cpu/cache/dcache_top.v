@@ -770,6 +770,10 @@ always @(*) begin
                 end
             endcase
         end
+
+	default: begin
+
+    	end
     endcase
 end
 
