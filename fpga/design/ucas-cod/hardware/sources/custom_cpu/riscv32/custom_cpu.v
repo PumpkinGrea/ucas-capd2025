@@ -336,6 +336,7 @@ always @(posedge clk or posedge rst) begin
         imm_reg <= 32'b0;
         mem_data_reg <= 32'b0;
     end else begin
+        pc_reg <= pc_reg;
         case (state)
             STATE_FETCH_WAIT: begin
                 if (Inst_Valid) begin
@@ -386,7 +387,7 @@ always @(posedge clk or posedge rst) begin
                 end
             end
 
-	    STATE_WRITE_BACK: begin
+	        STATE_WRITE_BACK: begin
                 // PC更新：对于其他指令，在写回阶段更新PC
                 if (opcode != 7'b1100011) begin
                     pc_reg <= next_pc;
@@ -395,7 +396,6 @@ always @(posedge clk or posedge rst) begin
             
             default: begin
                 // 其他状态保持寄存器值不变
-                pc_reg <= pc_reg;
             end
         endcase
     end
