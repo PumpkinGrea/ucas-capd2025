@@ -247,7 +247,7 @@ always @(*) begin
     
     for (i = 0; i < `CACHE_WAY; i = i + 1) begin
         if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
-            hit = 1'b1;
+            hit = 1'b1;                 
             hit_way = i[1:0];
         end
     end
