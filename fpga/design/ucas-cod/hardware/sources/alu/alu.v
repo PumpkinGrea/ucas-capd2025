@@ -44,7 +44,7 @@ module alu(
 	                          adder_Result[`DATA_WIDTH-1];
 	
 	// 无符号比较逻辑
-	wire unsigned_slt_result = ~adder_CarryOut;
+	assign unsigned_slt_result = ~adder_CarryOut;
 	
 	wire slt_result = (ALUop == 3'b111) ? signed_slt_result :  // slt: 有符号比较
 	                  (ALUop == 3'b011) ? unsigned_slt_result : // sltu: 无符号比较
