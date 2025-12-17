@@ -395,6 +395,7 @@ always @(posedge clk or posedge rst) begin
             
             default: begin
                 // 其他状态保持寄存器值不变
+                pc_reg <= pc_reg;
             end
         endcase
     end
