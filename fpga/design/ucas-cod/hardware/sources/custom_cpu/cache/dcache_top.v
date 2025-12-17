@@ -410,7 +410,7 @@ always @(*) begin
 end
 
 // ==================== 状态机 ====================
-always @(posedge clk or posedge rst) begin
+always @(posedge clk) begin
     if (rst) begin
         state <= STATE_IDLE;
         req_tag_reg <= 24'b0;
@@ -778,7 +778,7 @@ always @(*) begin
 end
 
 // ==================== 数据接收和缓存更新 ====================
-always @(posedge clk or posedge rst) begin
+always @(posedge clk) begin
     if (rst) begin
         rd_burst_counter <= 3'b000;
         refill_data_reg <= `LINE_LEN'b0;

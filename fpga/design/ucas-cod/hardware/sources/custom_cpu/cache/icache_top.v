@@ -228,7 +228,7 @@ assign selected_data = data_rd_data_array[hit_way];
 assign cache_data = selected_data[{req_offset_reg[4:2], 5'b0} +: 32];
 
 // ==================== 状态机 ====================
-always @(posedge clk or posedge rst) begin
+always @(posedge clk) begin
     if (rst) begin
         state <= STATE_WAIT;
 	    req_tag_reg <= 24'b0;
@@ -384,7 +384,7 @@ end
 reg [2:0] burst_counter;
 reg [`LINE_LEN-1:0] refill_data;
 
-always @(posedge clk or posedge rst) begin
+always @(posedge clk) begin
     if (rst) begin
         burst_counter <= 3'b000;
         refill_data <= `LINE_LEN'b0;
