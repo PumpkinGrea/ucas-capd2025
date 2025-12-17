@@ -317,19 +317,29 @@ assign to_mem_rd_rsp_ready = (state == STATE_RECV);
 
 // ==================== 缓存访问控制 ====================
 always @(*) begin
- 
+    
+    tag_wen_0 = 1'b0; tag_wen_1 = 1'b0; tag_wen_2 = 1'b0; tag_wen_3 = 1'b0;
+    data_wen_0 = 1'b0; data_wen_1 = 1'b0; data_wen_2 = 1'b0; data_wen_3 = 1'b0;
+    
+    tag_waddr_0 = 3'b0; tag_waddr_1 = 3'b0; tag_waddr_2 = 3'b0; tag_waddr_3 = 3'b0;
+    data_waddr_0 = 3'b0; data_waddr_1 = 3'b0; data_waddr_2 = 3'b0; data_waddr_3 = 3'b0;
+    
+    tag_raddr_0 = req_set_reg;
+    tag_raddr_1 = req_set_reg;
+    tag_raddr_2 = req_set_reg;
+    tag_raddr_3 = req_set_reg;
+    
+    data_raddr_0 = req_set_reg;
+    data_raddr_1 = req_set_reg;
+    data_raddr_2 = req_set_reg;
+    data_raddr_3 = req_set_reg;
+    
+    tag_wdata_0 = 24'b0; tag_wdata_1 = 24'b0; tag_wdata_2 = 24'b0; tag_wdata_3 = 24'b0;
+    data_wdata_0 = 256'b0; data_wdata_1 = 256'b0; data_wdata_2 = 256'b0; data_wdata_3 = 256'b0;
+
     case (state)
         STATE_TAG_RD: begin
-            // 设置所有路的读取地址
-            tag_raddr_0 = req_set_reg;
-            tag_raddr_1 = req_set_reg;
-            tag_raddr_2 = req_set_reg;
-            tag_raddr_3 = req_set_reg;
-            
-            data_raddr_0 = req_set_reg;
-            data_raddr_1 = req_set_reg;
-            data_raddr_2 = req_set_reg;
-            data_raddr_3 = req_set_reg;
+
         end
         
         STATE_REFILL: begin
