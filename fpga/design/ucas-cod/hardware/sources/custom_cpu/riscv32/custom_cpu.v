@@ -336,7 +336,13 @@ always @(posedge clk or posedge rst) begin
         imm_reg <= 32'b0;
         mem_data_reg <= 32'b0;
     end else begin
-        pc_reg <= pc_reg;
+        pc_reg <= pc_reg;           // 保持当前值
+        ir_reg <= ir_reg;           // 保持当前值
+        alu_result_reg <= alu_result_reg; // 保持当前值
+        rs1_data_reg <= rs1_data_reg;     // 保持当前值
+        rs2_data_reg <= rs2_data_reg;     // 保持当前值
+        imm_reg <= imm_reg;         // 保持当前值
+        mem_data_reg <= mem_data_reg;     // 保持当前值
         case (state)
             STATE_FETCH_WAIT: begin
                 if (Inst_Valid) begin
@@ -393,10 +399,7 @@ always @(posedge clk or posedge rst) begin
                     pc_reg <= next_pc;
                 end
             end
-            
-            default: begin
-                // 其他状态保持寄存器值不变
-            end
+
         endcase
     end
 end
