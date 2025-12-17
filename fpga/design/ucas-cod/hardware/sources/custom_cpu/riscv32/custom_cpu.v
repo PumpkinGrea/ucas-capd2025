@@ -246,7 +246,7 @@ control_unit ctrl(
 );
 
 // ==================== 状态机 ====================
-    always @(posedge clk or posedge rst) begin
+    always @(posedge clk) begin
         if (rst) begin
             state <= STATE_INIT;
         end else begin
@@ -326,7 +326,7 @@ control_unit ctrl(
     end
     
     // ==================== 寄存器更新逻辑 ====================
-always @(posedge clk or posedge rst) begin
+always @(posedge clk) begin
     if (rst) begin
         pc_reg <= 32'h00000000;
         ir_reg <= 32'b0;
