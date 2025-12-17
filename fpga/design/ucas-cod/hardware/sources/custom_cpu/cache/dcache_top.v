@@ -633,6 +633,25 @@ assign to_mem_wr_data = (state == STATE_WB_DATA) ? wb_mux_data : req_wdata_reg;
 reg [255:0] final_refill_data; // 最终重填数据（可能合并了写数据）
 
 always @(*) begin
+
+    tag_wen_0 = 1'b0; tag_wen_1 = 1'b0; tag_wen_2 = 1'b0; tag_wen_3 = 1'b0;
+    data_wen_0 = 1'b0; data_wen_1 = 1'b0; data_wen_2 = 1'b0; data_wen_3 = 1'b0;
+    
+    tag_waddr_0 = 3'b0; tag_waddr_1 = 3'b0; tag_waddr_2 = 3'b0; tag_waddr_3 = 3'b0;
+    data_waddr_0 = 3'b0; data_waddr_1 = 3'b0; data_waddr_2 = 3'b0; data_waddr_3 = 3'b0;
+    
+    tag_raddr_0 = req_set_reg;
+    tag_raddr_1 = req_set_reg;
+    tag_raddr_2 = req_set_reg;
+    tag_raddr_3 = req_set_reg;
+    
+    data_raddr_0 = req_set_reg;
+    data_raddr_1 = req_set_reg;
+    data_raddr_2 = req_set_reg;
+    data_raddr_3 = req_set_reg;
+
+    tag_wdata_0 = 24'b0; tag_wdata_1 = 24'b0; tag_wdata_2 = 24'b0; tag_wdata_3 = 24'b0;
+    data_wdata_0 = 256'b0; data_wdata_1 = 256'b0; data_wdata_2 = 256'b0; data_wdata_3 = 256'b0;
     // 计算写缺失时的数据合并
     final_refill_data = refill_data_reg;
     if (req_type_reg == 1'b1 && state == STATE_REFILL) begin
