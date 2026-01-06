@@ -107,105 +107,117 @@ module cpu_to_mem_axi_2x1_arb #(
 	output                   s_axi_bready
 );
 
-localparam INSTID = {ID_WIDTH{1'b0}},
-           DATAID = {ID_WIDTH{1'b1}};
+axi_interconnect_wrap_2x1 #(
+    .M00_ADDR_WIDTH(32'd32)
+) ic (
+  .clk(clk),
+  .rst(~resetn),
 
-assign s_axi_awid      = DATAID;
-assign s_axi_awaddr    = cpu_mem_awaddr;
-assign s_axi_awlen     = cpu_mem_awlen;
-assign s_axi_awsize    = cpu_mem_awsize;
-assign s_axi_awburst   = cpu_mem_awburst;
-assign s_axi_awlock    = 1'b0;
-assign s_axi_awcache   = 4'b0;
-assign s_axi_awprot    = 3'b0;
-assign s_axi_awvalid   = cpu_mem_awvalid;
-assign cpu_mem_awready = s_axi_awready;
-
-assign s_axi_wdata    = cpu_mem_wdata;
-assign s_axi_wstrb    = cpu_mem_wstrb;
-assign s_axi_wlast    = cpu_mem_wlast;
-assign s_axi_wvalid   = cpu_mem_wvalid;
-assign cpu_mem_wready = s_axi_wready;
-
-assign s_axi_bready   = cpu_mem_bready;
-assign cpu_mem_bvalid = s_axi_bvalid;
-
-assign s_axi_arcache = 4'b0;
-assign s_axi_arlock  = 1'b0;
-assign s_axi_arprot  = 3'b0;
-
-reg                  arbusy;
-reg [ID_WIDTH  -1:0] arid_r;
-reg [ADDR_WIDTH-1:0] araddr_r;
-reg [           2:0] arsize_r;
-reg                  arvalid_r;
-reg [           7:0] arlen_r;
-reg [           1:0] arburst_r;
-reg [DATA_WIDTH-1:0] rdata_r;
-
-always @(posedge clk)
-begin
-    if (~resetn)
-        arbusy <= 1'b0;
-    else if (~arbusy & cpu_mem_arvalid)
-        arbusy <= 1'b1;
-    else if (~arbusy & cpu_inst_arvalid)
-        arbusy <= 1'b1;
-    else if (arbusy & s_axi_arready)
-        arbusy <= 1'b0;
-    
-    if (~resetn)
-    	arid_r <= {ID_WIDTH{1'b0}};
-    else if (~arbusy & cpu_mem_arvalid)
-        arid_r <= DATAID;
-    else if (~arbusy & cpu_inst_arvalid)
-        arid_r <= INSTID;
-
-    if (~arbusy & cpu_mem_arvalid)
-        araddr_r <= cpu_mem_araddr;
-    else if (~arbusy & cpu_inst_arvalid)
-        araddr_r <= cpu_inst_araddr;
-
-    if (~arbusy & cpu_mem_arvalid)
-        arsize_r <= cpu_mem_arsize;
-    else if (~arbusy & cpu_inst_arvalid)
-        arsize_r <= cpu_inst_arsize;
-
-    if (~resetn)
-        arvalid_r <= 1'b0;
-    else if (~arbusy & cpu_mem_arvalid)
-        arvalid_r <= 1'b1;
-    else if (~arbusy & cpu_inst_arvalid)
-        arvalid_r <= 1'b1;
-    else if (arbusy & s_axi_arready)
-        arvalid_r <= 1'b0;
-    
-    if (~arbusy & cpu_mem_arvalid)
-        arlen_r <= cpu_mem_arlen;
-    else if (~arbusy & cpu_inst_arvalid)
-        arlen_r <= cpu_inst_arlen;
-
-    if (~arbusy & cpu_mem_arvalid)
-        arburst_r <= cpu_mem_arburst;
-    else if (~arbusy & cpu_inst_arvalid)
-        arburst_r <= cpu_inst_arburst;
-end
-
-assign s_axi_arid       = arid_r;
-assign s_axi_araddr     = araddr_r;
-assign s_axi_arlen      = arlen_r;
-assign s_axi_arsize     = arsize_r;
-assign s_axi_arburst    = arburst_r;
-assign s_axi_arvalid    = arvalid_r;
-assign cpu_mem_arready  = s_axi_arready & s_axi_arid == DATAID;
-assign cpu_inst_arready = s_axi_arready & s_axi_arid == INSTID & ~cpu_mem_arvalid;
-
-assign s_axi_rready    = cpu_mem_rready | cpu_inst_rready;
-assign cpu_mem_rdata   = s_axi_rdata;
-assign cpu_mem_rvalid  = s_axi_rid == DATAID & s_axi_rvalid;
-assign cpu_mem_rlast   = s_axi_rlast;
-assign cpu_inst_rdata  = s_axi_rdata;
-assign cpu_inst_rvalid = s_axi_rid == INSTID & s_axi_rvalid;
-assign cpu_inst_rlast  = s_axi_rlast;
+  .s00_axi_awid(4'b0),
+  .s00_axi_awaddr(32'b0),
+  .s00_axi_awlen(8'b0),
+  .s00_axi_awsize(3'b0),
+  .s00_axi_awburst(2'b0),
+  .s00_axi_awlock(1'b0),
+  .s00_axi_awcache(4'b0),
+  .s00_axi_awprot(3'b0),
+  .s00_axi_awvalid(1'b0),
+  .s00_axi_awready(),
+  .s00_axi_wdata(32'b0),
+  .s00_axi_wstrb(4'b0),
+  .s00_axi_wlast(1'b0),
+  .s00_axi_wvalid(1'b0),
+  .s00_axi_wready(),
+  .s00_axi_bid(),
+  .s00_axi_bresp(),
+  .s00_axi_bvalid(),
+  .s00_axi_bready(1'b0),
+  .s00_axi_arid(4'b0),
+  .s00_axi_araddr(cpu_inst_araddr),
+  .s00_axi_arlen(cpu_inst_arlen),
+  .s00_axi_arsize(cpu_inst_arsize),
+  .s00_axi_arburst(cpu_inst_arburst),
+  .s00_axi_arlock(1'b0),
+  .s00_axi_arcache(4'b0),
+  .s00_axi_arprot(3'b0),
+  .s00_axi_arvalid(cpu_inst_arvalid),
+  .s00_axi_arready(cpu_inst_arready),
+  .s00_axi_rid(),
+  .s00_axi_rdata(cpu_inst_rdata),
+  .s00_axi_rresp(),
+  .s00_axi_rlast(cpu_inst_rlast),
+  .s00_axi_rvalid(cpu_inst_rvalid),
+  .s00_axi_rready(cpu_inst_rready),
+  .s01_axi_awid(4'b01),
+  .s01_axi_awaddr(cpu_mem_awaddr),
+  .s01_axi_awlen(cpu_mem_awlen),
+  .s01_axi_awsize(cpu_mem_awsize),
+  .s01_axi_awburst(cpu_mem_awburst),
+  .s01_axi_awlock(1'b0),
+  .s01_axi_awcache(4'b0),
+  .s01_axi_awprot(3'b0),
+  .s01_axi_awvalid(cpu_mem_awvalid),
+  .s01_axi_awready(cpu_mem_awready),
+  .s01_axi_wdata(cpu_mem_wdata),
+  .s01_axi_wstrb(cpu_mem_wstrb),
+  .s01_axi_wlast(cpu_mem_wlast),
+  .s01_axi_wvalid(cpu_mem_wvalid),
+  .s01_axi_wready(cpu_mem_wready),
+  .s01_axi_bid(),
+  .s01_axi_bresp(),
+  .s01_axi_bvalid(cpu_mem_bvalid),
+  .s01_axi_bready(cpu_mem_bready),
+  .s01_axi_arid(4'b01),
+  .s01_axi_araddr(cpu_mem_araddr),
+  .s01_axi_arlen(cpu_mem_arlen),
+  .s01_axi_arsize(cpu_mem_arsize),
+  .s01_axi_arburst(cpu_mem_arburst),
+  .s01_axi_arlock(1'b0),
+  .s01_axi_arcache(4'b0),
+  .s01_axi_arprot(3'b0),
+  .s01_axi_arvalid(cpu_mem_arvalid),
+  .s01_axi_arready(cpu_mem_arready),
+  .s01_axi_rid(),
+  .s01_axi_rdata(cpu_mem_rdata),
+  .s01_axi_rresp(),
+  .s01_axi_rlast(cpu_mem_rlast),
+  .s01_axi_rvalid(cpu_mem_rvalid),
+  .s01_axi_rready(cpu_mem_rready),
+  .m00_axi_arid(s_axi_arid),
+  .m00_axi_araddr(s_axi_araddr),
+  .m00_axi_arlen(s_axi_arlen),
+  .m00_axi_arsize(s_axi_arsize),
+  .m00_axi_arburst(s_axi_arburst),
+  .m00_axi_arlock(s_axi_arlock),
+  .m00_axi_arcache(s_axi_arcache),
+  .m00_axi_arprot(s_axi_arprot),
+  .m00_axi_arvalid(s_axi_arvalid),
+  .m00_axi_arready(s_axi_arready),
+  .m00_axi_rid(s_axi_rid),
+  .m00_axi_rdata(s_axi_rdata),
+  .m00_axi_rresp(s_axi_rresp),
+  .m00_axi_rlast(s_axi_rlast),
+  .m00_axi_rvalid(s_axi_rvalid),
+  .m00_axi_rready(s_axi_rready),
+  .m00_axi_awid(s_axi_awid),
+  .m00_axi_awaddr(s_axi_awaddr),
+  .m00_axi_awlen(s_axi_awlen),
+  .m00_axi_awsize(s_axi_awsize),
+  .m00_axi_awburst(s_axi_awburst),
+  .m00_axi_awlock(s_axi_awlock),
+  .m00_axi_awcache(s_axi_awcache),
+  .m00_axi_awprot(s_axi_awprot),
+  .m00_axi_awvalid(s_axi_awvalid),
+  .m00_axi_awready(s_axi_awready),
+  .m00_axi_wdata(s_axi_wdata),
+  .m00_axi_wstrb(s_axi_wstrb),
+  .m00_axi_wlast(s_axi_wlast),
+  .m00_axi_wvalid(s_axi_wvalid),
+  .m00_axi_wready(s_axi_wready),
+  .m00_axi_bid(s_axi_bid),
+  .m00_axi_bresp(s_axi_bresp),
+  .m00_axi_bvalid(s_axi_bvalid),
+  .m00_axi_bready(s_axi_bready)
+);
 
 endmodule
