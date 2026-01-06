@@ -108,20 +108,16 @@ extern "C"
         //********************************************************************
 
 	    /*TODO: Please add your logic design here*/
-	    // 1. 定义片上 BRAM 存储 B 的列分块数据（K行 × BLOCK_M列）
+		// 1. 定义片上 BRAM 存储 B 的列分块数据（K行 × BLOCK_M列）
         DTYPE_IN B_bram[MAX_K][BLOCK_M];
         // 绑定为双端口BRAM，确保并行读写（匹配A常驻片上的并行计算）
         #pragma HLS BIND_STORAGE variable=B_bram type=ram_2p impl=bram
-        // 对B_bram做二维分区：K维度循环分区（匹配A的K分区），列维度块分区（匹配子块）
-        #pragma HLS ARRAY_PARTITION variable=B_bram dim=1 cyclic factor=16
+        // 仅保留B_bram列维度（dim=2）的块分区，取消K维度循环分区（核心简化）
         #pragma HLS ARRAY_PARTITION variable=B_bram dim=2 block_factor=16
 
         // 2. 定义片上C分块缓存（N行 × BLOCK_M列），存储当前B列块的计算结果
         DTYPE_OUT C_block[MAX_N][BLOCK_M];
-        // 对C_block做全维度块分区（核心：让每个子块元素可并行存取）
-        #pragma HLS ARRAY_PARTITION variable=C_block dim=1 block_factor=16
-        #pragma HLS ARRAY_PARTITION variable=C_block dim=2 block_factor=16
-        // 强制绑定为寄存器+BRAM混合存储（高频访问的子块自动映射到寄存器）
+        // 仅绑定双端口BRAM，取消全维度分区（降低地址译码复杂度）
         #pragma HLS BIND_STORAGE variable=C_block type=ram_2p impl=bram
 
         // 3. 16×16子块大小（核心：细粒度计算单元）
@@ -138,7 +134,7 @@ extern "C"
             load_B_block:
             for (int k = 0; k < K; k++) {
                 #pragma HLS PIPELINE II=1  // 流水线：每周期加载1个数据，最大化DDR→BRAM吞吐
-                #pragma HLS UNROLL factor=8  // 展开8路，匹配AXI带宽
+                // 移除UNROLL factor=8（避免与流水线冲突，适配动态K）
                 for (int m = 0; m < curr_block_m; m++) {
                     // B矩阵行优先存储：B[k][m+b_col] = B[k*M + (m+b_col)]
                     B_bram[k][m] = B[k * M + (m + b_col)];
@@ -149,42 +145,26 @@ extern "C"
             init_C_block:
             for (int i = 0; i < N; i++) {
                 #pragma HLS PIPELINE II=1  // 流水线清零，无延迟
-                #pragma HLS UNROLL factor=16  // 按行分区展开，16路并行清零
+                // 移除UNROLL factor=16（避免与流水线冲突，适配动态N）
                 for (int m = 0; m < curr_block_m; m++) {
                     C_block[i][m] = 0;
                 }
             }
 
             // -------------------------- 步骤3：16×16子块细粒度计算（核心） --------------------------
-            // 遍历16×16子块的行维度（A的行/C的行）
-            sub_tile_i:
-            for (int st_i = 0; st_i < N; st_i += SUB_TILE_SIZE) {
-                #pragma HLS PIPELINE II=1  // 子块行流水线
-                // 当前子块的实际行数（边界处理）
-                int curr_st_i = (st_i + SUB_TILE_SIZE > N) ? (N - st_i) : SUB_TILE_SIZE;
-
-                // 遍历16×16子块的列维度（B的列/C的列）
-                sub_tile_m:
-                for (int st_m = 0; st_m < curr_block_m; st_m += SUB_TILE_SIZE) {
-                    #pragma HLS PIPELINE II=1  // 子块列流水线
-                    // 当前子块的实际列数（边界处理）
-                    int curr_st_m = (st_m + SUB_TILE_SIZE > curr_block_m) ? (curr_block_m - st_m) : SUB_TILE_SIZE;
-
-                    // -------------------------- 3.1 子块内乘累加计算（核心流水线优化） --------------------------
-                    compute_sub_tile:
-                    for (int i = 0; i < curr_st_i; i++) {
-                        #pragma HLS PIPELINE II=1  // 强制单周期启动（核心！）
-                        #pragma HLS UNROLL factor=16  // 按行展开16路，匹配数组分区
-                        for (int m = 0; m < curr_st_m; m++) {
-                            // 16×16子块内乘累加（核心MAC操作）
-                            mac:
-                            for (int k = 0; k < K; k++) {
-                                #pragma HLS UNROLL factor=16  // 展开16路MAC，匹配DSP并行度
-                                #pragma HLS PIPELINE II=1     // MAC流水线：单周期完成1次乘累加
-                                // 乘累加：C_block[st_i+i][st_m+m] += A_bram[st_i+i][k] * B_bram[k][st_m+m]
-                                C_block[st_i + i][st_m + m] += (DTYPE_OUT)A_bram[st_i + i][k] * (DTYPE_OUT)B_bram[k][st_m + m];
-                            }
-                        }
+            // 扁平化子块循环：移除sub_tile_i/sub_tile_m嵌套，直接计算（让流水线生效）
+            compute_sub_tile:
+            for (int i = 0; i < N; i++) {
+                #pragma HLS PIPELINE II=1  // 强制单周期启动（核心！）
+                // 适度展开，平衡并行度与资源（不超过16路）
+                #pragma HLS UNROLL factor=4
+                for (int m = 0; m < curr_block_m; m++) {
+                    // 16×16子块内乘累加（核心MAC操作）
+                    mac:
+                    for (int k = 0; k < K; k++) {
+                        #pragma HLS UNROLL factor=SUB_TILE_SIZE  // 仅展开，不加流水线（指令分离）
+                        // 乘累加：C_block[i][m] += A_bram[i][k] * B_bram[k][m]
+                        C_block[i][m] += (DTYPE_OUT)A_bram[i][k] * (DTYPE_OUT)B_bram[k][m];
                     }
                 }
             }
@@ -193,7 +173,7 @@ extern "C"
             write_C_block:
             for (int i = 0; i < N; i++) {
                 #pragma HLS PIPELINE II=1  // 流水线：每周期写1个数据，匹配计算吞吐
-                #pragma HLS UNROLL factor=8  // 展开8路，提升写回速度
+                // 移除UNROLL factor=8（避免与流水线冲突，适配动态M）
                 for (int m = 0; m < curr_block_m; m++) {
                     // C矩阵行优先存储：C[i][m+b_col] = C_block[i][m]
                     C[i * M + (m + b_col)] = C_block[i][m];
