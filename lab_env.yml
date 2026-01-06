@@ -7,3 +7,5 @@ variables:
 
   # SIM_DUT_TYPE can be "single_cycle", "multi_cycle", "turbo"
   SIM_DUT_TYPE: "turbo"
+
+
