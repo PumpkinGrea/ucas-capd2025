@@ -160,7 +160,7 @@ class FPGAQuantizedLinear(torch.nn.Module):
         start_fpga = time.time()
 
 	#TODO: Please provide the required parameters on the line below
-        call_fpga()
+        call_fpga(A_buf, W_buf, C_buf, self.accel_ptr, N, self.hidden_size, self.hidden_size, self.update_A)
 
         fpga_duration = time.time() - start_fpga
         
@@ -209,6 +209,8 @@ def integrate_fpga_offload(model_quant, act_scale, accel_ptr, hidden_size=768):
         # For K and V projections, set update_A to False to reuse A from BRAM.
 
 	#TODO: Please add your logic design here*/
+    layer.attention.k_lin = FPGAQuantizedLinear(layer.attention.k_lin, act_scale, accel_ptr, hidden_size, update_A=False)
+    layer.attention.v_lin = FPGAQuantizedLinear(layer.attention.v_lin, act_scale, accel_ptr, hidden_size, update_A=False)
 
 
 def compute_activation_scale(activation_list, percentile=99.9, use_demo=0):
@@ -270,7 +272,7 @@ model.eval()
 # - 接口和输出类型保持与原 Linear 一致（float32）
 
 #TODO: Please fill data type for model on the line below
-model_int8 = torch.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=)
+model_int8 = torch.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
 # Set to eval mode
 model_int8.eval()
 

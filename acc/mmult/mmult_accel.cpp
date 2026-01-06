@@ -108,6 +108,91 @@ extern "C"
         //********************************************************************
 
 	/*TODO: Please add your logic design here*/
-	
+	// 1. 定义片上 BRAM 存储 B 的列分块数据（K行 × BLOCK_M列）
+    DTYPE_IN B_bram[MAX_K][BLOCK_M];
+    // 绑定为双端口BRAM，确保并行读写（匹配A常驻片上的并行计算）
+    #pragma HLS BIND_STORAGE variable=B_bram type=ram_2p impl=bram
+    // 对B_bram的列维度做数组分区（核心优化：按16列拆分，匹配16×16子块）
+    #pragma HLS ARRAY_PARTITION variable=B_bram dim=2 block_factor=16
+
+    // 2. 定义片上C分块缓存（N行 × BLOCK_M列），存储当前B列块的计算结果
+    DTYPE_OUT C_block[MAX_N][BLOCK_M];
+    // 对C_block的行、列维度做数组分区（核心：匹配16×16子块的并行存取）
+    #pragma HLS ARRAY_PARTITION variable=C_block dim=1 block_factor=16  // 行维度按16行拆分
+    #pragma HLS ARRAY_PARTITION variable=C_block dim=2 block_factor=16  // 列维度按16列拆分
+    // 强制绑定为寄存器+BRAM混合存储（高频访问的子块自动映射到寄存器）
+    #pragma HLS BIND_STORAGE variable=C_block type=ram_2p impl=bram
+
+    // 3. 16×16子块大小（核心：细粒度计算单元）
+    #define SUB_TILE_SIZE 16
+
+    // 4. 按BLOCK_M列分块遍历B矩阵（仅对B做列分块，A常驻片上）
+    block_loop:
+    for (int b_col = 0; b_col < M; b_col += BLOCK_M) {
+        // 计算当前B列块的实际列数（最后一个块可能不足BLOCK_M）
+        int curr_block_m = (b_col + BLOCK_M > M) ? (M - b_col) : BLOCK_M;
+
+        // -------------------------- 步骤1：加载当前B列块到片上BRAM --------------------------
+        load_B_block:
+        for (int k = 0; k < K; k++) {
+            for (int m = 0; m < curr_block_m; m++) {
+                #pragma HLS PIPELINE II=1  // 流水线：每周期加载1个数据，最大化DDR→BRAM吞吐
+                // B矩阵行优先存储：B[k][m+b_col] = B[k*M + (m+b_col)]
+                B_bram[k][m] = B[k * M + (m + b_col)];
+            }
+        }
+
+        // -------------------------- 步骤2：初始化当前C分块为0 --------------------------
+        init_C_block:
+        for (int i = 0; i < N; i++) {
+            for (int m = 0; m < curr_block_m; m++) {
+                #pragma HLS PIPELINE II=1  // 流水线清零，无延迟
+                C_block[i][m] = 0;
+            }
+        }
+
+        // -------------------------- 步骤3：16×16子块细粒度计算（核心） --------------------------
+        // 遍历16×16子块的行维度（A的行/C的行）
+        sub_tile_i:
+        for (int st_i = 0; st_i < N; st_i += SUB_TILE_SIZE) {
+            // 当前子块的实际行数（边界处理）
+            int curr_st_i = (st_i + SUB_TILE_SIZE > N) ? (N - st_i) : SUB_TILE_SIZE;
+
+            // 遍历16×16子块的列维度（B的列/C的列）
+            sub_tile_m:
+            for (int st_m = 0; st_m < curr_block_m; st_m += SUB_TILE_SIZE) {
+                // 当前子块的实际列数（边界处理）
+                int curr_st_m = (st_m + SUB_TILE_SIZE > curr_block_m) ? (curr_block_m - st_m) : SUB_TILE_SIZE;
+
+                // -------------------------- 3.1 子块内乘累加计算（array_partition优化核心） --------------------------
+                compute_sub_tile:
+                for (int i = 0; i < curr_st_i; i++) {
+                    for (int m = 0; m < curr_st_m; m++) {
+                        #pragma HLS PIPELINE II=1  // 流水线：每周期完成1个C元素计算
+                        #pragma HLS UNROLL factor=4  // 列维度展开，提升并行度
+
+                        // 16×16子块内乘累加（核心MAC操作）
+                        mac:
+                        for (int k = 0; k < K; k++) {
+                            #pragma HLS UNROLL factor=16  // 按16路展开，匹配array_partition分区粒度
+                            // 乘累加：C_block[st_i+i][st_m+m] += A_bram[st_i+i][k] * B_bram[k][st_m+m]
+                            C_block[st_i + i][st_m + m] += (DTYPE_OUT)A_bram[st_i + i][k] * (DTYPE_OUT)B_bram[k][st_m + m];
+                        }
+                    }
+                }
+            }
+        }
+
+        // -------------------------- 步骤4：将当前C分块写回DDR --------------------------
+        write_C_block:
+        for (int i = 0; i < N; i++) {
+            for (int m = 0; m < curr_block_m; m++) {
+                #pragma HLS PIPELINE II=1  // 流水线：每周期写1个数据，匹配计算吞吐
+                // C矩阵行优先存储：C[i][m+b_col] = C_block[i][m]
+                C[i * M + (m + b_col)] = C_block[i][m];
+            }
+        }
+    }
+
     }
 }
