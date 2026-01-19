@@ -1,0 +1,1157 @@
+% 这是中国科学院大学计算机科学与技术专业《计算机组成原理（研讨课）》使用的实验报告 Latex 模板
+% 本模板与 2024 年 2 月 Jun-xiong Ji 完成, 更改自由 Shing-Ho Lin 和 Jun-Xiong Ji 于 2022 年 9 月共同完成的基础物理实验模板
+% 如有任何问题, 请联系: jijunxoing21@mails.ucas.ac.cn
+% This is the LaTeX template for report of Experiment of Computer Organization and Design courses, based on its provided Word template. 
+% This template is completed on Febrary 2024, based on the joint collabration of Shing-Ho Lin and Junxiong Ji in September 2022. 
+% Adding numerous pictures and equations leads to unsatisfying experience in Word. Therefore LaTeX is better. 
+% Feel free to contact me via: jijunxoing21@mails.ucas.ac.cn
+
+\documentclass[11pt]{article}
+
+\usepackage[a4paper]{geometry}
+\geometry{left=2.0cm,right=2.0cm,top=2.5cm,bottom=2.5cm}
+
+\usepackage{ctex} % 支持中文的LaTeX宏包
+\usepackage{amsmath,amsfonts,graphicx,subfigure,amssymb,bm,amsthm,mathrsfs,mathtools,breqn} % 数学公式和符号的宏包集合
+\usepackage{algorithm,algorithmicx} % 算法和伪代码
+\usepackage[noend]{algpseudocode} % 算法和伪代码
+\usepackage{fancyhdr} % 自定义页眉页脚
+\usepackage[framemethod=TikZ]{mdframed} % 创建带边框的框架
+\usepackage{fontspec} % 字体设置
+\usepackage{adjustbox} % 调整盒子大小
+\usepackage{fontsize} % 设置字体大小
+\usepackage{tikz,xcolor} % 绘制图形和使用颜色
+\usepackage{multicol} % 多栏排版
+\usepackage{multirow} % 表格中合并单元格
+\usepackage{pdfpages} % 插入PDF文件
+\usepackage{listings} % 在文档中插入源代码
+\usepackage{wrapfig} % 文字绕排图片
+\usepackage{bigstrut,multirow,rotating} % 支持在表格中使用特殊命令
+\usepackage{booktabs} % 创建美观的表格
+\usepackage{circuitikz} % 绘制电路图
+\usepackage{zhnumber} % 中文序号（用于标题）
+\usepackage{tabularx} % 表格折行
+
+\definecolor{dkgreen}{rgb}{0,0.6,0}
+\definecolor{gray}{rgb}{0.5,0.5,0.5}
+\definecolor{mauve}{rgb}{0.58,0,0.82}
+\lstset{
+  frame=tb,
+  aboveskip=3mm,
+  belowskip=3mm,
+  showstringspaces=false,
+  columns=flexible,
+  framerule=1pt,
+  rulecolor=\color{gray!35},
+  backgroundcolor=\color{gray!5},
+  basicstyle={\small\ttfamily},
+  numbers=none,
+  numberstyle=\tiny\color{gray},
+  keywordstyle=\color{blue},
+  commentstyle=\color{dkgreen},
+  stringstyle=\color{mauve},
+  breaklines=true,
+  breakatwhitespace=true,
+  tabsize=3,
+}
+
+% 轻松引用, 可以用\cref{}指令直接引用, 自动加前缀. 
+% 例: 图片label为fig:1
+% \cref{fig:1} => Figure.1
+% \ref{fig:1}  => 1
+\usepackage[capitalize]{cleveref}
+% \crefname{section}{Sec.}{Secs.}
+\Crefname{section}{Section}{Sections}
+\Crefname{table}{Table}{Tables}
+\crefname{table}{Table.}{Tabs.}
+
+% \setmainfont{Palatino Linotype.ttf}
+% \setCJKmainfont{SimHei.ttf}
+% \setCJKsansfont{Songti.ttf}
+% \setCJKmonofont{SimSun.ttf}
+\punctstyle{kaiming}
+% 偏好的几个字体, 可以根据需要自行加入字体ttf文件并调用
+
+\renewcommand{\emph}[1]{\begin{kaishu}#1\end{kaishu}}
+
+% 对 section 等环境的序号使用中文
+\renewcommand \thesection{\zhnum{section}、}
+\renewcommand \thesubsection{\arabic{section}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%改这里可以修改实验报告表头的信息
+\newcommand{\name}{杨东升}
+\newcommand{\studentNum}{2025E8013282087}
+\newcommand{\major}{计算机科学与技术}
+\newcommand{\labNum}{1}
+\newcommand{\labName}{实践题目一-处理器核设计 \& 实践题目三-面向大模型的软硬协同加速}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+\input{tex_file/head.tex}
+
+\section{逻辑电路结构与仿真波形的截图及说明（比如Verilog HDL关键代码段\{包含注释\}及其对应的逻辑电路结构图\{自行画图，推荐用PPT画逻辑结构框图后保存为PDF，再插入到\LaTeX.中\}、相应信号的仿真波形和信号变化的说明等）}
+
+\subsection*{实验题目一-处理器核设计}
+
+\noindent
+$\bullet$
+\textbf{寄存器堆设计}。
+
+\begin{lstlisting}
+module reg_file(
+	input                       clk,
+	input  [`ADDR_WIDTH - 1:0]  waddr,
+	input  [`ADDR_WIDTH - 1:0]  raddr1,
+	input  [`ADDR_WIDTH - 1:0]  raddr2,
+	input                       wen,
+	input  [`DATA_WIDTH - 1:0]  wdata,
+	output [`DATA_WIDTH - 1:0]  rdata1,
+	output [`DATA_WIDTH - 1:0]  rdata2
+);
+	// TODO: Please add your logic design here
+	reg [`DATA_WIDTH - 1:0] registers [0:31];
+
+	always @(posedge clk) begin
+		if (wen) begin
+			registers[waddr] <= wdata;
+		end
+	end
+
+	assign rdata1 = (raddr1 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr1];
+	assign rdata2 = (raddr2 == 0) ? {`DATA_WIDTH{1'b0}} : registers[raddr2];
+endmodule
+\end{lstlisting}
+
+该模块实现了 32 位通用寄存器文件模块，用于处理器中实现多端口数据读写，设计思路围绕同步写、异步读的寄存器文件架构展开。
+
+通过宏定义DATA_WIDTH（32）和ADDR_WIDTH（5）统一指定寄存器的数据位宽和地址位宽，模块端口定义了时钟clk、写使能wen、写地址waddr、读地址raddr1/raddr2、写数据wdata和两路读数据输出rdata1/rdata2，满足 “单端口写、双端口读” 的常用寄存器文件需求,内部通过reg [DATA\_WIDTH - 1:0] registers [0:31]声明了一个32个元素的32位寄存器数组，作为核心存储单元；写操作采用时钟上升沿同步触发的逻辑，仅当写使能wen有效时，才将wdata写入waddr指定的寄存器地址，保证写操作的时序可控；读操作则通过组合逻辑assign` 实现异步读取，同时做了特殊处理 —— 当读地址为 0 时，强制输出全 0（符合多数处理器中 “0 号寄存器恒为 0” 的设计规范），非 0 地址则直接读取对应寄存器的值，确保读数据能实时响应地址变化，无需等待时钟。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{ALU设计}。
+
+\begin{lstlisting}
+module alu(
+	input  [`DATA_WIDTH - 1:0]  A,
+	input  [`DATA_WIDTH - 1:0]  B,
+	input  [              2:0]  ALUop,
+	output                      Overflow,
+	output                      CarryOut,
+	output                      Zero,
+	output [`DATA_WIDTH - 1:0]  Result
+);
+	// TODO: Please add your logic design here
+	wire [`DATA_WIDTH - 1:0] adder_B;
+	wire adder_CarryIn;
+	wire [`DATA_WIDTH - 1:0] adder_Result;
+	wire adder_Overflow;
+	wire adder_CarryOut;
+
+	wire signed_slt_result;
+	wire unsigned_slt_result;
+
+	// 加法器输入选择
+	assign adder_B = (ALUop == 3'b010) ? B :        // ADD: B
+	                 (ALUop == 3'b110 || ALUop == 3'b111 || ALUop == 3'b011) ? ~B : // SUB/SLT/SLTU: ~B
+	                 {`DATA_WIDTH{1'b0}};           // 其他: 0
+	
+	assign adder_CarryIn = (ALUop == 3'b010) ? 1'b0 :  // ADD: 0
+	                       (ALUop == 3'b110 || ALUop == 3'b111 || ALUop == 3'b011) ? 1'b1 : // SUB/SLT/SLTU: 1
+	                       1'b0;                      // 其他: 0
+
+	assign {adder_CarryOut, adder_Result} = A + adder_B + {32'b0, adder_CarryIn};
+	// 溢出检测（仅对有符号加减法）
+	assign adder_Overflow = (ALUop == 3'b010 || ALUop == 3'b110) ? 
+	                       (A[`DATA_WIDTH-1] == adder_B[`DATA_WIDTH-1]) && 
+	                       (adder_Result[`DATA_WIDTH-1] != A[`DATA_WIDTH-1]) : 
+	                       1'b0;
+
+	// 有符号比较逻辑
+	assign signed_slt_result = (A[`DATA_WIDTH-1] && !B[`DATA_WIDTH-1]) ? 1'b1 :  // A负B正
+	                          (!A[`DATA_WIDTH-1] && B[`DATA_WIDTH-1]) ? 1'b0 :  // A正B负
+	                          // 符号相同，使用减法结果的符号位
+	                          adder_Result[`DATA_WIDTH-1];
+	
+	// 无符号比较逻辑
+	assign unsigned_slt_result = ~adder_CarryOut;
+	
+	wire slt_result = (ALUop == 3'b111) ? signed_slt_result :  // slt: 有符号比较
+	                  (ALUop == 3'b011) ? unsigned_slt_result : // sltu: 无符号比较
+	                  1'b0;
+
+	// 逻辑运算
+	wire [`DATA_WIDTH - 1:0] result_and = A & B;
+	wire [`DATA_WIDTH - 1:0] result_or = A | B;
+	wire [`DATA_WIDTH - 1:0] result_xor = A ^ B;
+	wire [`DATA_WIDTH - 1:0] result_nor = ~(A | B);
+	wire [`DATA_WIDTH - 1:0] result_slt = { {`DATA_WIDTH-1{1'b0}}, slt_result };
+	
+	wire [`DATA_WIDTH - 1:0] result_final;
+	
+	assign result_final = (ALUop == 3'b000) ? result_and :  // AND
+	                     (ALUop == 3'b001) ? result_or :   // OR
+	                     (ALUop == 3'b010) ? adder_Result : // ADD
+	                     (ALUop == 3'b011) ? result_slt :   // SLTU
+	                     (ALUop == 3'b100) ? result_xor :   // XOR
+	                     (ALUop == 3'b101) ? result_nor :   // NOR
+	                     (ALUop == 3'b110) ? adder_Result : // SUB
+	                     (ALUop == 3'b111) ? result_slt :   // SLT
+	                     {`DATA_WIDTH{1'b0}};              // 默认
+
+	assign Result = result_final;
+   
+	assign CarryOut = (ALUop == 3'b010) ? adder_CarryOut :  // ADD: 直接进位
+	                  (ALUop == 3'b110) ? ~adder_CarryOut : // SUB: 借位取反
+	                  1'b0;                                // 其他: 0
+	
+	assign Overflow = adder_Overflow;
+	assign Zero = (result_final == {`DATA_WIDTH{1'b0}});
+endmodule
+\end{lstlisting}
+
+该模块实现了一个功能完整的 32 位算术逻辑单元（ALU），核心设计思路围绕复用加法器核心实现多类运算，并通过分层逻辑拆解 “算术运算、逻辑运算、比较运算” 三大功能，同时完善了溢出、进位、零标志等关键状态位的检测，符合处理器 ALU 的经典设计范式。
+
+首先定义 32 位数据位宽宏DATA_WIDTH以提升可维护性，模块端口包含两路 32 位输入操作数（A/B）、3 位运算控制信号（ALUop）、运算结果（Result）及溢出（Overflow）、进位（CarryOut）、零标志（Zero）输出；核心设计上复用一个加法器实现加减法和比较运算：通过adder_B和adder_CarryIn的条件赋值，为加法（ADD）提供原始 B 和进位 0，为减法（SUB）/ 有符号比较（SLT）/ 无符号比较（SLTU）提供取反后的 B 和进位 1（利用 “补码减法 = 加法 + 进位 1” 的原理），其他运算则将加法器输入置 0；加法器输出同时用于加减法结果和比较运算的基础数据，其中溢出检测仅针对有符号加减法，通过判断操作数符号与结果符号是否矛盾实现；比较运算拆分有符号（SLT）和无符号（SLTU）逻辑：有符号比较先判断操作数符号，符号相同时复用减法结果的符号位，无符号比较则通过加法器进位取反判断；逻辑运算（AND/OR/XOR/NOR）单独实现后，与算术 / 比较运算结果一起通过ALUop的条件选择输出最终result_final；最后针对不同运算类型适配进位输出（加法直接输出进位、减法输出借位取反、其他置 0），溢出直接复用加法器的溢出结果，零标志通过检测最终结果是否全 0 实现。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{单周期CPU设计}。
+
+这里贴控制模块，主要解释单周期CPU的控制信号生成逻辑。
+
+\begin{lstlisting}
+// 控制单元
+module control_unit(
+	input [6:0] opcode,      // 7位opcode
+	input [2:0] funct3,      // funct3
+	input [6:0] funct7,      // funct7
+	output reg alu_src,
+	output reg mem_to_reg,
+	output reg reg_write,
+	output reg mem_read,
+	output reg mem_write,
+	output reg branch,
+	output reg jump,
+	output reg jal,
+	output reg jalr,
+	output reg lui,
+	output reg auipc,
+	output reg use_shift,
+	output reg [2:0] alu_op
+);
+	
+	always @(*) begin	
+		alu_src = 1'b0;
+		mem_to_reg = 1'b0;
+		reg_write = 1'b0;
+		mem_read = 1'b0;
+		mem_write = 1'b0;
+		branch = 1'b0;
+		jump = 1'b0;
+		jal = 1'b0;
+		jalr = 1'b0;
+		lui = 1'b0;
+		auipc = 1'b0;
+		use_shift = 1'b0;
+		alu_op = 3'b010;   // 默认使用ADD操作	
+		case (opcode)
+			// LUI指令
+			7'b0110111: begin
+				lui = 1'b1;
+				reg_write = 1'b1;
+			end
+			
+			// AUIPC指令
+			7'b0010111: begin
+				auipc = 1'b1;
+				reg_write = 1'b1;
+				alu_op = 3'b010;  // ADD
+			end
+			
+			// JAL指令
+			7'b1101111: begin
+				jal = 1'b1;
+				jump = 1'b1;
+				reg_write = 1'b1;
+				alu_op = 3'b010;  // ADD
+			end
+			
+			// JALR指令
+			7'b1100111: begin
+				jalr = 1'b1;
+				jump = 1'b1;
+				reg_write = 1'b1;
+				alu_src = 1'b1;
+				alu_op = 3'b010;  // ADD
+			end
+			
+			// 分支指令 (6条)
+    			7'b1100011: begin
+        		branch = 1;
+        		case (funct3)
+            			3'b000, 3'b001: alu_op = 3'b110; // BEQ, BNE: 减法
+            			3'b100, 3'b101: alu_op = 3'b111; // BLT, BGE: 有符号比较
+            			3'b110, 3'b111: alu_op = 3'b011; // BLTU, BGEU: 无符号比较
+        		endcase
+    			end
+			
+			// 加载指令 (5条)
+			7'b0000011: begin
+				alu_src = 1'b1;
+				mem_to_reg = 1'b1;
+				reg_write = 1'b1;
+				mem_read = 1'b1;
+				alu_op = 3'b010;  // ADD
+			end
+			
+			// 存储指令 (3条)
+			7'b0100011: begin
+				alu_src = 1'b1;
+				mem_write = 1'b1;
+				alu_op = 3'b010;  // ADD
+			end
+			
+			// 立即数运算指令 (12条)
+			7'b0010011: begin
+				alu_src = 1'b1;
+				reg_write = 1'b1;
+				case (funct3)
+					3'b000: alu_op = 3'b010; // ADDI
+					3'b010: alu_op = 3'b111; // SLTI
+					3'b011: alu_op = 3'b011; // SLTIU
+					3'b100: alu_op = 3'b100; // XORI
+					3'b110: alu_op = 3'b001; // ORI
+					3'b111: alu_op = 3'b000; // ANDI
+					3'b001: begin // SLLI
+						use_shift = 1'b1;
+						alu_op = 3'b000; // 移位指令ALUop不重要
+					end
+					3'b101: begin // SRLI/SRAI
+						use_shift = 1'b1;
+						alu_op = 3'b000; // 移位指令ALUop不重要
+					end
+				endcase
+			end
+			
+			// 寄存器运算指令 (11条)
+			7'b0110011: begin
+				reg_write = 1'b1;
+				case (funct3)
+					3'b000: begin // ADD/SUB
+						if (funct7 == 7'b0100000) 
+							alu_op = 3'b110; // SUB
+						else 
+							alu_op = 3'b010; // ADD
+					end
+					3'b001: begin // SLL
+						use_shift = 1'b1;
+						alu_op = 3'b000;
+					end
+					3'b010: alu_op = 3'b111; // SLT
+					3'b011: alu_op = 3'b011; // SLTU
+					3'b100: alu_op = 3'b100; // XOR
+					3'b101: begin // SRL/SRA
+						use_shift = 1'b1;
+						alu_op = 3'b000;
+					end
+					3'b110: alu_op = 3'b001; // OR
+					3'b111: alu_op = 3'b000; // AND
+				endcase
+			end
+			default: begin
+				// 所有信号保持默认值，确保安全
+			end
+		endcase
+	end
+endmodule
+\end{lstlisting}
+
+该模块实现了单周期 CPU 的核心控制单元模块，核心设计思路是基于指令的 opcode、funct3、funct7 字段进行译码，输出 ALU 操作、数据通路选择、访存 / 写回控制等全量控制信号，遵循单周期 CPU “一条指令在一个时钟周期内完成所有操作” 的设计范式，保证指令译码与数据通路的精准匹配。
+
+模块端口接收 7 位 opcode（指令操作码）、3 位 funct3、7 位 funct7（指令功能码），输出 alu_src（ALU 第二操作数选择）、mem_to_reg（写回寄存器数据源选择）、reg_write（寄存器写使能）等数据通路控制信号，以及 jump/jal/jalr 等跳转控制信号、use_shift（移位运算标识）和 3 位 alu_op（ALU 运算类型）；代码在组合逻辑always @(*)块中首先对所有控制信号赋默认值（如 alu_op 默认 ADD、其余信号默认 0），避免组合逻辑不定态，随后通过多层 case 分支完成指令译码：第一层按 opcode 区分指令大类（如 LUI/AUIPC/JAL/ 分支 / 加载 / 存储 / 立即数运算 / 寄存器运算），第二层对分支、立即数运算、寄存器运算等指令，结合 funct3（部分结合 funct7）进一步细分指令类型，针对性设置控制信号 —— 例如分支指令根据 funct3 将 alu_op 设为减法 / 有符号 / 无符号比较，寄存器运算的 ADD/SUB 通过 funct7 区分并设置不同 alu_op，移位类指令置位 use_shift 标识，加载 / 存储指令置位 alu_src（选择立即数作为 ALU 第二操作数），跳转指令置位 jump/jal/jalr，加载指令同时置位 mem_read 和 mem_to_reg，存储指令置位 mem_write，所有写回类指令置位 reg_write；默认分支确保未定义 opcode 时所有信号保持默认值，保证硬件行为安全。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{多周期CPU设计}。
+
+与单周期CPU相比，多周期CPU主要增添了状态转换机制，从而做到多周期执行指令的功能，这里贴状态机部分代码。
+
+\begin{lstlisting}
+// ==================== 状态机 ====================
+    always @(posedge clk) begin
+        if (rst) begin
+            state <= STATE_INIT;
+        end else begin
+            state <= next_state;
+        end
+    end
+    
+    // 状态转移逻辑
+    always @(*) begin
+        case (state)
+            STATE_INIT: begin
+                next_state = STATE_FETCH;
+            end
+            
+            STATE_FETCH: begin
+                if (Inst_Req_Ready) begin
+                    next_state = STATE_FETCH_WAIT;
+                end else begin
+                    next_state = STATE_FETCH;
+                end
+            end
+            
+            STATE_FETCH_WAIT: begin
+                if (Inst_Valid) begin
+                    next_state = STATE_DECODE;
+                end else begin
+                    next_state = STATE_FETCH_WAIT;
+                end
+            end
+            
+            STATE_DECODE: begin
+                next_state = STATE_EXECUTE;
+            end
+            
+            STATE_EXECUTE: begin
+            // 根据指令类型决定下一个状态
+            case (opcode)
+                7'b1100011: next_state = STATE_FETCH;     // B型指令
+                7'b0000011: next_state = STATE_MEM_READ;  // Load指令
+                7'b0100011: next_state = STATE_MEM_WRITE; // Store指令
+                default:    next_state = STATE_WRITE_BACK; // 其他指令
+            endcase
+            end  
+            
+            STATE_MEM_WRITE: begin
+                if (Mem_Req_Ready) begin
+                    next_state = STATE_FETCH;
+                end else begin
+                    next_state = STATE_MEM_WRITE;
+                end
+            end
+            
+            STATE_MEM_READ: begin
+                if (Mem_Req_Ready) begin
+                    next_state = STATE_MEM_WAIT;
+                end else begin
+                    next_state = STATE_MEM_READ;
+                end
+            end
+            
+            STATE_MEM_WAIT: begin
+                if (Read_data_Valid) begin
+                    next_state = STATE_WRITE_BACK;
+                end else begin
+                    next_state = STATE_MEM_WAIT;
+                end
+            end
+            
+            STATE_WRITE_BACK: begin
+                next_state = STATE_FETCH;
+            end
+            
+            default: begin
+                next_state = STATE_INIT;
+            end
+        endcase
+    end
+\end{lstlisting}
+
+这一部分实现了多周期 CPU 的核心有限状态机（FSM），核心设计思路是将 CPU 指令执行流程拆解为初始化、取指、译码、执行、访存、写回等独立状态，通过时钟同步状态寄存器 + 组合逻辑状态转移的经典两段式状态机架构，根据指令类型和访存 / 取指的握手信号（如 Inst_Req_Ready、Mem_Req_Ready）实现状态有序流转，适配多周期 CPU “一条指令分多个时钟周期完成不同阶段操作” 的核心特征。
+
+首先通过通过同步时序逻辑（always @(posedge clk)）实现状态寄存器的状态复位与状态更新，通过组合逻辑（always @(*)）定义状态转移规则，以初始状态（STATE_INIT）为起点，先无条件进入取指状（STATE_FETCH），取指阶段通过Inst_Req_Ready握手信号判断是否进入取指等待（STATE_FETCH_WAIT），再通过Inst_Valid信号确认指令取回后进入译码状态（STATE_DECODE），译码后进入执行状态（STATE_EXECUTE）；执行阶段核心是按指令 opcode 分流：分支指令（B 型）直接回到取指状态，加载指令（Load）进入读内存状态（STATE_MEM_READ），存储指令（Store）进入写内存状态（STATE_MEM_WRITE），其他指令直接进入写回状态（STATE_WRITE_BACK）；访存阶段同样通过握手信号控制状态流转：写内存（STATE_MEM_WRITE）等待Mem_Req_Ready后直接回到取指，读内存（STATE_MEM_READ）先等待Mem_Req_Ready进入读等待（STATE_MEM_WAIT），再通过Read_data_Valid确认数据取回后进入写回状态（STATE_WRITE_BACK），所有指令完成写回后均回到取指状态，默认分支保证异常状态下回到初始状态，形成完整的指令执行闭环。
+
+这里贴出多周期CPU在本地仿真basic:memcpy程序时前几个周期部分关键信号的波形图。如下：
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=10cm]{fig/多周期CPU运行memcpy波形图.pdf}
+  \caption{多周期CPU运行测试程序basic:memcpy时部分关键信号前若干周期波形图}
+\end{figure}
+
+由波形图分析，PC值按照程序指令执行顺序实现了正常跳转，与外部的握手信号Inst_Req_Ready，Mem_Req_Ready等都在相应的state处拉高，内存写入和读取也正确完成，正确执行了memcpy程序完成相关功能，最终返回正确的结果，通过了测试。
+
+其中state信号的数字对应的状态如下段代码：
+
+\begin{lstlisting}
+// ==================== 状态定义 ====================
+localparam STATE_INIT         = 4'd0;  // 初始状态
+localparam STATE_FETCH        = 4'd1;  // 取指阶段
+localparam STATE_FETCH_WAIT   = 4'd2;  // 指令等待阶段
+localparam STATE_DECODE       = 4'd3;  // 译码阶段4
+localparam STATE_EXECUTE      = 4'd4;  // 执行阶段
+localparam STATE_MEM_READ     = 4'd5;  // 内存读阶段
+localparam STATE_MEM_WRITE    = 4'd6;  // 内存写阶段
+localparam STATE_MEM_WAIT     = 4'd7;  // 内存数据等待阶段
+localparam STATE_WRITE_BACK   = 4'd8;  // 写回阶段
+\end{lstlisting}
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{icache设计}。
+
+指令cache替换策略采用LRU，查找命中和cache替换部分实现代码如下：
+
+\begin{lstlisting}
+// 查找命中
+always @(*) begin
+    hit = 1'b0;
+    hit_way = 2'b00;
+    
+    for (i = 0; i < `CACHE_WAY; i = i + 1) begin
+        if (valid_ram[req_set_reg][i] && (tag_rd_data_array[i] == req_tag_reg)) begin
+            hit = 1'b1;
+            hit_way = i[1:0];
+        end
+    end
+end
+
+// 替换策略：LRU（使用计数器，值最小的替换）
+always @(*) begin
+    replace_way = 2'b00;
+    min_idx = 0;
+    
+    if (!valid_ram[req_set_reg][0]) replace_way = 2'b00;
+    else if (!valid_ram[req_set_reg][1]) replace_way = 2'b01;
+    else if (!valid_ram[req_set_reg][2]) replace_way = 2'b10;
+    else if (!valid_ram[req_set_reg][3]) replace_way = 2'b11;
+    else begin
+        // 所有路都有效，找LRU计数器最小的
+        min_idx = 0;
+        for (i = 1; i < `CACHE_WAY; i = i + 1) begin
+            if (lru_counter[req_set_reg][i] < lru_counter[req_set_reg][min_idx]) begin
+                min_idx = i;
+            end
+        end
+        replace_way = min_idx[1:0];
+    end
+end
+\end{lstlisting}
+
+这段代码实现了四路组相联指令 Cache 的命中检测和LRU（最近最少使用）替换策略核心逻辑，核心设计思路是先通过组合逻辑遍历 Cache 路数完成命中判断，再优先选择无效路替换、无效路全满时通过 LRU 计数器找最小计数值路替换，符合组相联 Cache“按组查找、按替换策略选路” 的经典设计范式。
+
+命中检测部分通过组合逻辑always @(*)块实现：先初始化hit（命中标志）为 0、hit_way（命中路）为 00，再通过 for 循环遍历CACHE_WAY（四路），逐一检查对应组（req_set_reg）下每一路的有效位（valid_ram）是否为 1 且标签（tag_rd_data_array）与请求标签（req_tag_reg）匹配，若匹配则置位hit并记录命中路hit_way，实现按组的并行命中查找。
+
+替换策略部分同样基于组合逻辑，先初始化replace_way（替换路）为 00、min_idx（最小计数器索引）为 0，优先按顺序检查四路的有效位，若某一路有效位为 0（空闲）则直接选择该路作为替换路，避免无效的 LRU 计算，若所有路均有效，则通过 for 循环遍历四路的 LRU 计数器（lru_counter），找到计数值最小的路（即最近最少使用的路），将其索引赋值给replace_way作为最终替换路；整个逻辑全程采用组合逻辑，保证命中检测和替换路选择的实时性，适配 Cache 访存的高速需求。
+
+然后是状态转换机部分的设计代码：
+
+\begin{lstlisting}
+// ==================== 状态机 ====================
+always @(posedge clk) begin
+    if (rst) begin
+        state <= STATE_WAIT;
+	    req_tag_reg <= 24'b0;
+        req_set_reg <= 3'b0;
+        req_offset_reg <= 5'b0;
+    end else begin
+        state <= next_state;
+	// 在WAIT状态锁存请求信息
+        if (state == STATE_WAIT && from_cpu_inst_req_valid) begin
+            req_tag_reg <= req_tag;
+            req_set_reg <= req_set;
+            req_offset_reg <= req_offset;
+	end
+    end
+end
+
+always @(*) begin
+    case (state)
+        STATE_WAIT: begin
+            if (from_cpu_inst_req_valid) begin
+                next_state = STATE_TAG_RD;
+            end else begin
+                next_state = STATE_WAIT;
+            end
+        end
+        
+        STATE_TAG_RD: begin
+            if (hit) begin
+                next_state = STATE_CACHE_RD;
+            end else begin
+                next_state = STATE_EVICT;
+            end
+        end
+        
+        STATE_CACHE_RD: begin
+            next_state = STATE_RESP;
+        end
+        
+        STATE_RESP: begin
+            if (from_cpu_cache_rsp_ready) begin
+                next_state = STATE_WAIT;
+            end else begin
+                next_state = STATE_RESP;
+            end
+        end
+        
+        STATE_EVICT: begin
+            next_state = STATE_MEM_RD;
+        end
+        
+        STATE_MEM_RD: begin
+            if (from_mem_rd_req_ready) begin
+                next_state = STATE_RECV;
+            end else begin
+                next_state = STATE_MEM_RD;
+            end
+        end
+        
+        STATE_RECV: begin
+            if (from_mem_rd_rsp_valid && from_mem_rd_rsp_last) begin
+                next_state = STATE_REFILL;
+            end else begin
+                next_state = STATE_RECV;
+            end
+        end
+        
+        STATE_REFILL: begin
+            next_state = STATE_RESP;
+        end
+        
+        default: begin
+            next_state = STATE_WAIT;
+        end
+    endcase
+end
+\end{lstlisting}
+
+这段 Verilog 代码实现了指令 Cache 控制器的核心有限状态机（FSM），核心设计思路是采用两段式状态机架构（同步状态寄存器 + 组合逻辑转移），将指令 Cache 的访存流程拆解为等待请求、标签读取、Cache 命中 / 缺失处理、访存回补、响应 CPU 等状态，结合握手信号（valid/ready）和命中标志（hit）实现状态有序流转，适配指令 Cache“命中快速响应、缺失回补内存” 的核心工作机制。
+
+主要分了同步状态更新和组合逻辑状态转移两部分：同步逻辑（always @(posedge clk)）在复位时将状态置为STATE_WAIT并清空请求寄存器（req_tag_reg/req_set_reg/req_offset_reg），正常工作时更新状态为next_state，同时在STATE_WAIT状态下检测到 CPU 指令请求有效（from_cpu_inst_req_valid）时，锁存请求的标签、组、偏移信息到寄存器，保证后续状态能复用请求信息；组合逻辑（always @(*)）定义状态转移规则：以STATE_WAIT为起点，检测到 CPU 请求有效则进入STATE_TAG_RD（标签读取 / 命中检测），STATE_TAG_RD根据hit标志分流 —— 命中则进入STATE_CACHE_RD（Cache 数据读取），未命中则进入STATE_EVICT（替换准备）；命中路径下STATE_CACHE_RD直接进入STATE_RESP（响应 CPU），STATE_RESP等待 CPU 准备好（from_cpu_cache_rsp_ready）后回到STATE_WAIT；缺失路径下STATE_EVICT进入STATE_MEM_RD（发起内存读请求），STATE_MEM_RD等待内存准备好（from_mem_rd_req_ready）后进入STATE_RECV（接收内存返回数据），STATE_RECV检测到内存返回数据有效且为最后一拍（from_mem_rd_rsp_valid \&\& from_mem_rd_rsp_last）后进入STATE_REFILL（Cache 回补），回补完成后进入STATE_RESP响应 CPU，默认分支保证异常状态回到STATE_WAIT，形成 “等待请求→命中快速响应 / 缺失内存回补→响应 CPU→等待下一个请求” 的完整闭环。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{dcache设计}。
+
+这部分实验手册里并没有给出状态机设计图，需要自己设计状态，这里先贴状态设计代码：
+
+\begin{lstlisting}
+// ==================== 状态定义 ====================
+localparam STATE_IDLE        = 4'd0;   // 空闲状态，等待CPU请求
+localparam STATE_TAG_RD      = 4'd1;   // 读取标记
+localparam STATE_HIT_CHECK   = 4'd2;   // 命中检查
+localparam STATE_CACHE_RD    = 4'd3;   // 缓存读命中
+localparam STATE_CACHE_WR    = 4'd4;   // 缓存写命中
+localparam STATE_RESP        = 4'd5;   // 响应CPU
+localparam STATE_DIRTY_CHECK = 4'd6;   // 检查脏块
+localparam STATE_WB_REQ      = 4'd7;   // 写回请求
+localparam STATE_WB_DATA     = 4'd8;   // 写回数据传输
+localparam STATE_MEM_RD_REQ  = 4'd9;   // 内存读请求
+localparam STATE_MEM_RD_DATA = 4'd10;  // 内存读数据
+localparam STATE_REFILL      = 4'd11;  // 重填缓存
+localparam STATE_IO_RD_REQ   = 4'd12;  // IO读请求
+localparam STATE_IO_RD_DATA  = 4'd13;  // IO读数据
+localparam STATE_IO_WR_REQ   = 4'd14;  // IO写请求
+localparam STATE_IO_WR_DATA  = 4'd15;  // IO写数据
+
+// ==================== 状态寄存器 ====================
+reg [3:0] state, next_state;
+\end{lstlisting}
+
+替换策略与icache相同，采用LRU替换策略，由于dcache是写回策略，需要判断脏块，替换策略代码如下：
+
+\begin{lstlisting}
+// ==================== 替换策略逻辑 ====================
+reg [1:0] replace_way;      // 替换路径
+reg replace_dirty;          // 替换块是否为脏
+reg [23:0] replace_tag;     // 被替换块的tag
+reg found_invalid;          // 是否找到无效块
+
+// LRU替换策略：优先替换无效块，否则替换LRU计数器最小的
+always @(*) begin
+    // 初始化
+    replace_way = 2'b00;
+    replace_dirty = 1'b0;
+    replace_tag = 24'b0;
+    found_invalid = 1'b0;
+    
+    // 查找无效块 - 使用优先级编码
+    found_invalid = 1'b0;
+    if (!valid_ram[req_set_reg][0]) begin
+        replace_way = 2'b00;
+        replace_dirty = dirty_ram[req_set_reg][0];
+        replace_tag = tag_rd_data_array[0];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][1]) begin
+        replace_way = 2'b01;
+        replace_dirty = dirty_ram[req_set_reg][1];
+        replace_tag = tag_rd_data_array[1];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][2]) begin
+        replace_way = 2'b10;
+        replace_dirty = dirty_ram[req_set_reg][2];
+        replace_tag = tag_rd_data_array[2];
+        found_invalid = 1'b1;
+    end else if (!valid_ram[req_set_reg][3]) begin
+        replace_way = 2'b11;
+        replace_dirty = dirty_ram[req_set_reg][3];
+        replace_tag = tag_rd_data_array[3];
+        found_invalid = 1'b1;
+    end
+    
+    // 如果没有无效块，找LRU计数器最小的
+    if (!found_invalid) begin
+        // 比较四个way的LRU计数器
+        if (lru_counter[req_set_reg][1] < lru_counter[req_set_reg][0]) begin
+            if (lru_counter[req_set_reg][2] < lru_counter[req_set_reg][1]) begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][2]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b10; // way2最小
+                end
+            end else begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][1]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b01; // way1最小
+                end
+            end
+        end else begin
+            if (lru_counter[req_set_reg][2] < lru_counter[req_set_reg][0]) begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][2]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b10; // way2最小
+                end
+            end else begin
+                if (lru_counter[req_set_reg][3] < lru_counter[req_set_reg][0]) begin
+                    replace_way = 2'b11; // way3最小
+                end else begin
+                    replace_way = 2'b00; // way0最小
+                end
+            end
+        end
+        
+        replace_dirty = dirty_ram[req_set_reg][replace_way];
+        replace_tag = tag_rd_data_array[replace_way];
+    end
+end
+
+// ==================== 数据选择逻辑 ====================
+wire [255:0] selected_data;
+reg [31:0] cache_data;
+
+// 根据hit_way选择对应的数据
+assign selected_data = data_rd_data_array[hit_way];
+
+// 根据offset选择32位数据
+always @(*) begin
+    cache_data = 32'b0;
+    case (req_offset_reg[4:2])
+        3'b000: cache_data = selected_data[31:0];
+        3'b001: cache_data = selected_data[63:32];
+        3'b010: cache_data = selected_data[95:64];
+        3'b011: cache_data = selected_data[127:96];
+        3'b100: cache_data = selected_data[159:128];
+        3'b101: cache_data = selected_data[191:160];
+        3'b110: cache_data = selected_data[223:192];
+        3'b111: cache_data = selected_data[255:224];
+    endcase
+end
+\end{lstlisting}
+
+这部分实现了四路组相联数据 Cache 的LRU 替换策略和Cache 数据选择核心逻辑，核心设计思路是替换策略优先选择无效块以提升效率，无无效块时通过层级比较 LRU 计数器确定替换路，并同步获取替换块的脏位和标签；数据选择则先按命中路选整块数据，再按地址偏移截取 32 位指令 / 数据，符合数据 Cache“高效替换 + 精准数据截取” 的设计需求。
+
+替换策略部分基于组合逻辑实现：先初始化替换相关信号（replace_way/replace_dirty/replace_tag/found_invalid），再通过优先级编码顺序检查四路有效位（valid_ram），若某一路无效则直接选定该路为替换路，同步记录其脏位（dirty_ram）和标签（tag_rd_data_array）并置位found_invalid；若无无效块，则通过四层嵌套的条件比较逐一对比四路 LRU 计数器（lru_counter）数值，找到计数值最小的路作为替换路，同时获取该路的脏位和标签，保证替换策略既优先利用空闲块，又在全满时精准选择最近最少使用的块；数据选择部分分为两步：先通过hit_way从四路数据数组（data_rd_data_array）中选择命中的 256 位整块数据，再通过req_offset_reg的高 3 位偏移量，从 256 位数据中按 8 个 32 位分段截取对应位置的 32 位数据（cache_data），实现从 Cache 块到单条指令 / 数据的精准提取。
+
+状态转换机设计代码如下：
+
+\begin{lstlisting}
+// ==================== 状态机 ====================
+always @(posedge clk) begin
+    if (rst) begin
+        state <= STATE_IDLE;
+        req_tag_reg <= 24'b0;
+        req_set_reg <= 3'b0;
+        req_offset_reg <= 5'b0;
+        req_type_reg <= 1'b0;
+        req_wdata_reg <= 32'b0;
+        req_wstrb_reg <= 4'b0;
+        req_addr_reg <= 32'b0;
+    end else begin
+        state <= next_state;
+        
+        // 在IDLE状态锁存请求信息
+        if (state == STATE_IDLE && from_cpu_mem_req_valid && to_cpu_mem_req_ready) begin
+            req_tag_reg <= req_tag;
+            req_set_reg <= req_set;
+            req_offset_reg <= req_offset;
+            req_type_reg <= from_cpu_mem_req;
+            req_wdata_reg <= from_cpu_mem_req_wdata;
+            req_wstrb_reg <= from_cpu_mem_req_wstrb;
+            req_addr_reg <= from_cpu_mem_req_addr;
+        end
+    end
+end
+
+always @(*) begin
+    next_state = state;
+    
+    case (state)
+        STATE_IDLE: begin
+            if (from_cpu_mem_req_valid) begin
+                // 判断是否为不可缓存地址
+                if (is_non_cacheable) begin
+                    if (from_cpu_mem_req == 1'b0) begin
+                        // IO读
+                        next_state = STATE_IO_RD_REQ;
+                    end else begin
+                        // IO写
+                        next_state = STATE_IO_WR_REQ;
+                    end
+                end else begin
+                    // 可缓存地址
+                    next_state = STATE_TAG_RD;
+                end
+            end
+        end
+        
+        STATE_TAG_RD: begin
+            // 等待一个周期让tag RAM读取数据
+            next_state = STATE_HIT_CHECK;
+        end
+        
+        STATE_HIT_CHECK: begin
+            if (hit) begin
+                // 命中
+                if (req_type_reg == 1'b0) begin
+                    // 读命中
+                    next_state = STATE_CACHE_RD;
+                end else begin
+                    // 写命中
+                    next_state = STATE_CACHE_WR;
+                end
+            end else begin
+                // 未命中
+                next_state = STATE_DIRTY_CHECK;
+            end
+        end
+        
+        STATE_CACHE_RD: begin
+            next_state = STATE_RESP;
+        end
+        
+        STATE_CACHE_WR: begin
+            next_state = STATE_IDLE;
+        end
+        
+        STATE_RESP: begin
+            if (from_cpu_cache_rsp_ready) begin
+                next_state = STATE_IDLE;
+            end
+        end
+        
+        STATE_DIRTY_CHECK: begin
+            if (replace_dirty) begin
+                next_state = STATE_WB_REQ;
+            end else begin
+                // 直接读取内存
+                if (req_type_reg == 1'b0) begin
+                    // 读缺失
+                    next_state = STATE_MEM_RD_REQ;
+                end else begin
+                    // 写缺失（write-allocate）
+                    next_state = STATE_MEM_RD_REQ;
+                end
+            end
+        end
+        
+        STATE_WB_REQ: begin
+            if (from_mem_wr_req_ready) begin
+                next_state = STATE_WB_DATA;
+            end
+        end
+        
+        STATE_WB_DATA: begin
+            if (write_back_done) begin
+                // 写回完成后读取内存
+                if (req_type_reg == 1'b0) begin
+                    next_state = STATE_MEM_RD_REQ;
+                end else begin
+                    next_state = STATE_MEM_RD_REQ;
+                end
+            end
+        end
+        
+        STATE_MEM_RD_REQ: begin
+            if (from_mem_rd_req_ready) begin
+                next_state = STATE_MEM_RD_DATA;
+            end
+        end
+        
+        STATE_MEM_RD_DATA: begin
+            if (mem_rd_data_done) begin
+                next_state = STATE_REFILL;
+            end
+        end
+        
+        STATE_REFILL: begin
+            if (req_type_reg == 1'b0) begin
+                next_state = STATE_RESP;  // 读缺失需要响应
+            end else begin
+                next_state = STATE_IDLE;  // 写缺失直接完成
+            end
+        end
+        
+        STATE_IO_RD_REQ: begin
+            if (from_mem_rd_req_ready) begin
+                next_state = STATE_IO_RD_DATA;
+            end
+        end
+        
+        STATE_IO_RD_DATA: begin
+            if (from_mem_rd_rsp_valid) begin
+                next_state = STATE_RESP;
+            end
+        end
+        
+        STATE_IO_WR_REQ: begin
+            if (from_mem_wr_req_ready) begin
+                next_state = STATE_IO_WR_DATA;
+            end
+        end
+        
+        STATE_IO_WR_DATA: begin
+            if (from_mem_wr_data_ready) begin
+                next_state = STATE_IDLE;
+            end
+        end
+        
+        default: begin
+            next_state = STATE_IDLE;
+        end
+    endcase
+end
+\end{lstlisting}
+
+这部分实现了支持可缓存 / 不可缓存地址、读写操作的全功能数据 Cache 控制器状态机，核心设计思路是采用两段式状态机架构（同步状态更新 + 组合逻辑转移），先按地址是否可缓存分流处理路径，可缓存地址走 “标签读取→命中检测→命中直接读写 / 缺失回写 + 内存回补” 流程，不可缓存地址走 IO 读写流程，同时适配 write-allocate（写分配）策略，完整覆盖数据 Cache 的各类访存场景。
+
+同步逻辑（always @(posedge clk)）在复位时将状态置为STATE_IDLE并清空所有请求寄存器，正常工作时更新状态为next_state，且在STATE_IDLE状态下检测到 CPU 内存请求有效且握手成功时，锁存请求的标签、组、偏移、读写类型、写数据 / 选通、地址等全量信息，保证后续状态能复用请求上下文；组合逻辑（always @(*)）定义状态转移规则：以STATE_IDLE为起点，先判断地址是否可缓存（is_non_cacheable），不可缓存则按读写类型分流至STATE_IO_RD_REQ（IO 读）/STATE_IO_WR_REQ（IO 写），通过内存握手信号完成 IO 数据传输后，读请求进入STATE_RESP响应 CPU，写请求直接回到STATE_IDLE；可缓存地址则先进入STATE_TAG_RD（标签读取）→STATE_HIT_CHECK（命中检测），命中时按读写类型分流：读命中进入STATE_CACHE_RD→STATE_RESP响应 CPU，写命中进入STATE_CACHE_WR后直接回到STATE_IDLE；未命中时进入STATE_DIRTY_CHECK（脏位检测），若替换块为脏（replace_dirty）则先进入STATE_WB_REQ/STATE_WB_DATA完成脏块写回内存，再统一进入STATE_MEM_RD_REQ（内存读请求）→STATE_MEM_RD_DATA（接收内存数据）→STATE_REFILL（Cache 回补），且遵循 write-allocate 策略（写缺失也先回补 Cache 再完成写操作），回补后读缺失进入STATE_RESP响应 CPU，写缺失直接回到STATE_IDLE；所有状态转移均通过 CPU / 内存的 valid/ready 握手信号控制时序，默认分支保证异常状态回到STATE_IDLE，形成 “空闲→地址分流→可缓存：命中 / 缺失处理；不可缓存：IO 读写→响应 / 空闲” 的完整闭环。
+
+\vspace{1ex}
+
+\subsection*{实验题目三-面向大模型的软硬协同加速}
+
+\noindent
+$\bullet$
+\textbf{HLS代码编写}。
+
+完善mmult_accell.cpp文件中的代码编写。
+
+\begin{lstlisting}
+        // 1. 定义片上 BRAM 存储 B 的列分块数据（K行 × BLOCK_M列）
+        DTYPE_IN B_bram[MAX_K][BLOCK_M];
+        // 绑定为双端口BRAM，确保并行读写（匹配A常驻片上的并行计算）
+        #pragma HLS BIND_STORAGE variable=B_bram type=ram_2p impl=bram
+        // 仅保留B_bram列维度（dim=2）的块分区，取消K维度循环分区（核心简化）
+        #pragma HLS ARRAY_PARTITION variable=B_bram dim=2 block_factor=16
+
+        // 2. 定义片上C分块缓存（N行 × BLOCK_M列），存储当前B列块的计算结果
+        DTYPE_OUT C_block[MAX_N][BLOCK_M];
+        // 仅绑定双端口BRAM，取消全维度分区（降低地址译码复杂度）
+        #pragma HLS BIND_STORAGE variable=C_block type=ram_2p impl=bram
+
+        // 3. 16×16子块大小（核心：细粒度计算单元）
+        #define SUB_TILE_SIZE 16
+
+        // 4. 按BLOCK_M列分块遍历B矩阵（仅对B做列分块，A常驻片上）
+        block_loop:
+        for (int b_col = 0; b_col < M; b_col += BLOCK_M) {
+            #pragma HLS PIPELINE II=1  // 块级流水线：重叠不同B块的计算/读写
+            // 计算当前B列块的实际列数（最后一个块可能不足BLOCK_M）
+            int curr_block_m = (b_col + BLOCK_M > M) ? (M - b_col) : BLOCK_M;
+
+            // -------------------------- 步骤1：加载当前B列块到片上BRAM --------------------------
+            load_B_block:
+            for (int k = 0; k < K; k++) {
+                #pragma HLS PIPELINE II=1  // 流水线：每周期加载1个数据，最大化DDR→BRAM吞吐
+                // 移除UNROLL factor=8（避免与流水线冲突，适配动态K）
+                for (int m = 0; m < curr_block_m; m++) {
+                    // B矩阵行优先存储：B[k][m+b_col] = B[k*M + (m+b_col)]
+                    B_bram[k][m] = B[k * M + (m + b_col)];
+                }
+            }
+
+            // -------------------------- 步骤2：初始化当前C分块为0 --------------------------
+            init_C_block:
+            for (int i = 0; i < N; i++) {
+                #pragma HLS PIPELINE II=1  // 流水线清零，无延迟
+                // 移除UNROLL factor=16（避免与流水线冲突，适配动态N）
+                for (int m = 0; m < curr_block_m; m++) {
+                    C_block[i][m] = 0;
+                }
+            }
+
+            // -------------------------- 步骤3：16×16子块细粒度计算（核心） --------------------------
+            // 扁平化子块循环：移除sub_tile_i/sub_tile_m嵌套，直接计算（让流水线生效）
+            compute_sub_tile:
+            for (int i = 0; i < N; i++) {
+                #pragma HLS PIPELINE II=1  // 强制单周期启动（核心！）
+                // 适度展开，平衡并行度与资源（不超过16路）
+                #pragma HLS UNROLL factor=4
+                for (int m = 0; m < curr_block_m; m++) {
+                    // 16×16子块内乘累加（核心MAC操作）
+                    mac:
+                    for (int k = 0; k < K; k++) {
+                        #pragma HLS UNROLL factor=SUB_TILE_SIZE  // 仅展开，不加流水线（指令分离）
+                        // 乘累加：C_block[i][m] += A_bram[i][k] * B_bram[k][m]
+                        C_block[i][m] += (DTYPE_OUT)A_bram[i][k] * (DTYPE_OUT)B_bram[k][m];
+                    }
+                }
+            }
+
+            // -------------------------- 步骤4：将当前C分块写回DDR --------------------------
+            write_C_block:
+            for (int i = 0; i < N; i++) {
+                #pragma HLS PIPELINE II=1  // 流水线：每周期写1个数据，匹配计算吞吐
+                // 移除UNROLL factor=8（避免与流水线冲突，适配动态M）
+                for (int m = 0; m < curr_block_m; m++) {
+                    // C矩阵行优先存储：C[i][m+b_col] = C_block[i][m]
+                    C[i * M + (m + b_col)] = C_block[i][m];
+                }
+            }
+        }
+\end{lstlisting}
+
+这部分的思路是通过分块存储 + 细粒度流水线 + 资源适配的方式优化矩阵乘法（A×B=C）的硬件实现效率，同时降低设计复杂度以适配动态矩阵维度：首先，代码将 B 矩阵按列维度分块（块大小为 BLOCK_M），把每个 B 列分块（K 行 ×BLOCK_M 列）加载到双端口 BRAM（B_bram）中，仅对 B_bram 的列维度做 16 路块分区，取消行维度分区以简化地址译码；同时为中间计算结果分配双端口 BRAM 缓存（C_block），仅绑定存储类型不做全维度分区，平衡资源占用与读写并行性。接着以 BLOCK_M 为步长遍历 B 矩阵的列分块，对每个分块先通过流水线化的加载逻辑将 B 列块从 DDR 搬入片上 BRAM，再初始化对应 C 分块缓存为 0；核心计算阶段采用 16×16 细粒度子块作为计算单元，通过扁平化循环结构、对计算循环施加单周期启动的流水线约束（II=1），并适度展开内层循环（factor=4），对乘累加（MAC）核心操作展开 16 路以提升并行度，且 A 矩阵常驻片上（A_bram）以减少重复访存；最后将计算完成的 C 分块通过流水线化写回逻辑写回 DDR，整个块级循环也设置流水线以重叠不同 B 列块的加载、计算、写回过程，同时移除了易与流水线冲突的高因子循环展开，适配动态 N/K/M 维度，在保证硬件并行计算效率的同时降低了地址译码复杂度和资源冲突风险。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{Python代码编写}。
+
+完善call_fpga参数，该函数已在前文中定义，填入需要处理的参数即可。
+
+\begin{lstlisting}
+call_fpga(A_buf, W_buf, C_buf, self.accel_ptr, N, self.hidden_size, self.hidden_size, self.update_A)
+\end{lstlisting}
+
+参照前文中的处理方式，补全K，V模块的逻辑设计。
+
+\begin{lstlisting}
+    layer.attention.k_lin = FPGAQuantizedLinear(layer.attention.k_lin, act_scale, accel_ptr, hidden_size, update_A=False)
+    layer.attention.v_lin = FPGAQuantizedLinear(layer.attention.v_lin, act_scale, accel_ptr, hidden_size, update_A=False)
+\end{lstlisting}
+
+对对应模型填入响应的数据类型，由于要进行INT8量化，使用qint8类型。
+
+\begin{lstlisting}
+model_int8 = torch.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+\end{lstlisting}
+
+\vspace{1ex}
+
+\section{实验过程中遇到的问题、对问题的思考过程及解决方法（比如RTL代码中出现的逻辑bug，逻辑仿真和FPGA调试过程中的难点等）}
+
+\noindent
+$\bullet$
+\textbf{寄存器堆设计问题}。
+
+寄存器在编写时必须要遵循异步读，同步写的架构。同步写的核心是仅在时钟上升沿（或下降沿）执行写操作，若改为异步写，多个模块同时发起异步写请求时（该实验中应该不会有这种情况），无法通过时钟节拍规避冲突，会导致同一寄存器被同时写入不同数据，出现数据撕裂，破坏数据完整性。异步读的核心是读数据随读地址变化实时输出（组合逻辑），若改为同步读，需要等待下一个时钟沿才能输出读数据，原本 “地址变化→数据立即输出” 的零延迟读操作，会增加至少一个时钟周期的延迟，而且需要在读输出端额外增加一级寄存器锁存读数据，不仅占用更多触发器资源，还会引入额外的组合逻辑（如读地址锁存），增加电路复杂度和功耗，除此以外，若读地址随指令译码实时变化，同步读会导致 “读地址更新” 与 “读数据输出” 跨时钟周期，出现 “地址是新的、数据是旧的” 的错位问题，比如指令要读 r1 寄存器，却输出了上一周期 r0 寄存器的数据，功能完全错误。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{多周期CPU设计问题}。
+
+在多周期CPU设计时，输出信号的逻辑设计遇到了一定的问题，尤其是在复位时的信号情况，Inst_Ready和Read_data_Ready信号需要在初始状态时也拉高，否则在复位时会无法通过测试程序检查，下面贴最终代码：
+
+\begin{lstlisting}
+    // ==================== 输出信号 ====================
+    assign PC = pc_reg;
+    
+    // 指令请求通道
+    assign Inst_Req_Valid = (state == STATE_FETCH);
+    assign Inst_Ready = (state == STATE_FETCH_WAIT || state == STATE_INIT);
+    
+    // 内存请求通道
+    assign MemRead = (state == STATE_MEM_READ);
+    assign MemWrite = (state == STATE_MEM_WRITE);
+    
+    // 内存数据响应通道
+    assign Read_data_Ready = (state == STATE_MEM_WAIT || state == STATE_INIT);
+    
+    // 指令退役信息
+    assign inst_retire = {RF_wen, RF_waddr, RF_wdata, pc_reg};
+\end{lstlisting}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=10cm]{fig/dcache状态转换图.pdf}
+  \caption{dcache状态转换图}
+\end{figure}
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{dcache设计问题}。
+
+在dcache的状态机设计时遇到了一定的问题，由于相对于icache加入了写回策略，需要进行脏位判断和写回部分，多了很多输入输出信号，还需要额外设计状态来进行处理，在一开始时，我原本设计写入检测到脏位后需要等待内存返回写入完成信号再返回处理器，后来发现是不需要的，写回策略设计初衷就是在内存写回时处理器能继续执行下一步指令，如果再遇到需要写回的情况才要等待写回完成，也就是只需要吧写回数据和信号输出后就可以直接返回处理器了，为此我修改了状态设计，完成了dcache功能的设计与实现，通过了测试。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{逻辑仿真问题}。
+
+在实验中也遇到了本地仿真能够通过测试但是测试平台进行综合时无法通过的问题，经过检查是我的rtl代码中分支部分处理不完全，以及部分端口类型对接有问题，这些问题在仿真时不会导致问题，但是在综合时会导致无法正常生成测试电路，解决后通过了测试。
+
+
+\section{对讲义中思考题（如有）的理解和回答}
+
+\noindent
+$\bullet$
+\textbf{思考题1：在突发传输中，对于32-bit位宽的内存访问接口，一次Cache Block数据交互就是突发读写8哥数据，如果用该接口只传输32-bit数据（len=0），last在哪个位置拉高？}。
+
+\vspace{1ex}
+
+在传输该数据时的周期拉高，即认为该数据是传输的最后一个数据。
+
+\vspace{1ex}
+
+\noindent
+$\bullet$
+\textbf{思考题2：上图中volatile关键字的作用是什么？如果删掉会出现什么后果？}。
+
+\vspace{1ex}
+
+volatile 关键字的作用是禁止编译器对变量进行优化，强制每次访问变量都直接从内存中读取和写入，而不是从 CPU 寄存器中读取缓存值，如果删掉会导致UART控制器基地址指针变化，违背了该指针不可修改的要求。
+
+\section{实验所耗时间}
+
+\newcommand{\labTime}{50} % 请在这里填写实验所耗时间（单位：小时）
+
+在课后，你花费了大约\underline{\makebox[5em][c]{\labTime}}小时完成此次实验。
+
+\end{document}
+
+
+插入并排图片，可以参考如下方法：
+\begin{figure}[H]
+  \centering
+  \subfigure[并排图片示例1]{
+      \includegraphics[width=7.5cm]{fig/Gaussian.pdf}}
+  \hspace{0.5in}
+  \subfigure[并排图片示例2]{
+      \includegraphics[width=7.5cm]{fig/Maxwell.pdf}}
+  \hspace{0.5in}
+  \caption{并排图片}
+\end{figure}
